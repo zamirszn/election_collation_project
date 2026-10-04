@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ng: #008751;
+  --color-ng-dark: #006b40;
+  --color-ng-soft: #e6f4ed;
+}
+
+body { @apply bg-white text-slate-800 antialiased; }
+.btn { @apply inline-flex items-center justify-center rounded-lg bg-ng px-4 py-3 text-base font-semibold text-white hover:bg-ng-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ng disabled:opacity-50; }
+.btn-ghost { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-3 text-base font-medium text-slate-700 hover:bg-slate-50; }
+.input { @apply w-full rounded-lg border border-slate-300 px-3 py-3 text-base focus:border-ng focus:outline-2 focus:outline-ng/30; }
