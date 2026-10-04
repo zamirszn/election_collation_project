@@ -10,8 +10,8 @@ A mobile-first web app for collating election results from polling units in real
 |---|---|---|
 | 1 | **Foundation:** Supabase schema, RLS, audit trail, roll-up views, storage policies, auth, role-based routing, public shell with reporting progress | ✅ Done |
 | 2 | **Agent portal:** result form with live validation, multi-photo upload with compression and SHA-256 hash, offline queue, atomic submit | ✅ Done |
-| 3 | Officer verification: PU list, side-by-side figures and EC8A, verify / flag / request correction | ⏳ Next |
-| 4 | Public dashboard: party totals, charts, drill-down State → PU, realtime | ⬜ |
+| 3 | **Officer verification:** PU list with live status, figures beside the zoomable EC8A, verify / flag / request correction | ✅ Done |
+| 4 | Public dashboard: party totals, charts, drill-down State → PU, realtime | ⏳ Next |
 | 5 | Admin console: elections, parties, CSV import for PUs and agents, audit viewer, export, lock switch | ⬜ |
 | 6 | PWA, mobile polish, load test, security review | ⬜ |
 
@@ -33,10 +33,27 @@ A mobile-first web app for collating election results from polling units in real
 
 **Test it:** log in as the test agent, open "Test Election", submit figures with a photo, then check the `results`, `party_votes`, `result_images` and `audit_log` tables. Switch the browser to offline in dev tools and submit again to see the queue.
 
+### What Feature 3 includes
+- **Run `supabase/03_officer_review.sql`** after `02_agent_submit.sql` (once). It adds `results.flag_type`, updates the write guard, and adds the `review_result` function.
+- Officer list (`/officer`): election picker, ward picker for LGA officers and admins, search by name or PU code, status filters with counts (Not started, Submitted, Flagged, Verified), a verified-progress bar, and live updates as agents submit.
+- Verify screen (`/officer/pu/:id?e=<election>`): entered figures with party shares on one side, the EC8A photos on the other, with a full-screen zoom viewer (buttons, double-click, scroll to pan). Stacked on phones.
+- Automatic arithmetic checks shown as ✓ / ✗ next to the figures.
+- Photo integrity: each photo is downloaded through a short-lived signed URL and its SHA-256 is compared with the hash stored at upload. A mismatch is shown in red.
+- Actions: **Verify**, **Request correction** (reason required, agent sees it and can resubmit), **Flag issue** (reason required). An agent edit sends a result back to "Submitted".
+- Stale-review protection: `review_result` only applies if the result has not changed since the officer opened it, so figures can never be verified unseen.
+
 ### Known gaps (planned)
-- Upload progress is a spinner for now, not a per-photo percentage.
-- Photos are not viewable in-app until the officer screen (Feature 3).
-- Creating agent logins needs the Supabase service key, so bulk agent creation will run in a Netlify/Edge function (Feature 5), never in the browser.
+- Officers can still change `status` through the raw API without the stale check; `review_result` is the supported path. Revoking direct status updates is on the security-review list (Feature 6).
+- The officer list loads up to 1,000 polling units per view (use the ward picker); pagination comes with the admin console.
+- Zoom is button / double-click based; pinch-to-zoom uses the browser's own scroll.
+- Photos on agent screens are still not viewable; the public dashboard (Feature 4) shows verified sheets.
+- Creating agent and officer logins needs the Supabase service key, so it will run in a Netlify/Edge function (Feature 5), never in the browser. Until then create officers with SQL, for example:
+
+```sql
+insert into profiles (id, full_name, role, ward_id)
+values ('<user-uuid>', 'Ward Officer', 'ward_officer', 1);
+-- LGA officer: role 'lga_officer' with lga_id = 1
+```
 
 ## ✨ Features
 
@@ -64,7 +81,7 @@ collation/
 ├── src/
 │   ├── lib/supabase.js      # Supabase client
 │   ├── pages/               # Login, agent/, officer/, admin/, public/
-│   ├── components/          # Layout, ProtectedRoute, ImageUploader
+│   ├── components/          # Layout, ProtectedRoute, ImageUploader, ZoomImage
 │   ├── hooks/               # useAuth, useSyncQueue
 │   ├── lib/                 # supabase, validate, queue, images, submit
 │   └── App.jsx
@@ -88,7 +105,7 @@ npm run dev              # http://localhost:5173
 ### Set up Supabase
 1. Create a project at supabase.com.
 2. Create a **private** Storage bucket named `result-sheets` **first** (the schema adds policies on it).
-3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/02_agent_submit.sql`, then `supabase/seed.sql`.
+3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/02_agent_submit.sql`, then `supabase/03_officer_review.sql`, then `supabase/seed.sql`.
 4. Copy **Project URL** and **anon public key** from **Settings → API** into `.env`.
 
 > ⚠️ Never put the `service_role` key in the frontend or commit it to Git.
