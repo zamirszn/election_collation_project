@@ -25,9 +25,7 @@ export default function Layout({ title, children }) {
         {title && <h1 className="mb-4 text-2xl font-bold">{title}</h1>}
         {children}
       </main>
-      <footer className="border-t border-slate-200 bg-slate-50 px-4 py-3 text-center text-xs text-slate-600">
-        Unofficial party/observer result tracking tool. Not an official INEC platform. Only INEC’s collation and the IReV portal are legally authoritative.
-      </footer>
+     
     </div>
   )
 }
