@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { supabase, isConfigured } from '../lib/supabase'
+import { normalizePhone } from '../lib/phone'
 
 const AuthContext = createContext(null)
 
@@ -30,7 +31,7 @@ export function AuthProvider({ children }) {
 
   const signIn = (identifier, password) => {
     // Agents may log in with phone or email.
-    const creds = identifier.includes('@') ? { email: identifier, password } : { phone: identifier, password }
+    const creds = identifier.includes('@') ? { email: identifier, password } : { phone: normalizePhone(identifier), password }
     return supabase.auth.signInWithPassword(creds)
   }
   const signOut = () => supabase.auth.signOut()

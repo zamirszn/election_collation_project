@@ -8,7 +8,7 @@ const AgentHome = lazy(() => import('./pages/agent/Home'))
 const ResultForm = lazy(() => import('./pages/agent/ResultForm'))
 const OfficerHome = lazy(() => import('./pages/officer/Home'))
 const Verify = lazy(() => import('./pages/officer/Verify'))
-const AdminHome = lazy(() => import('./pages/admin/Home'))
+const AdminRoutes = lazy(() => import('./pages/admin'))
 
 export default function App() {
   return (
@@ -24,7 +24,7 @@ export default function App() {
       <Route path="/agent/results/:electionId" element={<ProtectedRoute roles={['agent']}><ResultForm /></ProtectedRoute>} />
       <Route path="/officer" element={<ProtectedRoute roles={['ward_officer', 'lga_officer', 'admin']}><OfficerHome /></ProtectedRoute>} />
       <Route path="/officer/pu/:puId" element={<ProtectedRoute roles={['ward_officer', 'lga_officer', 'admin']}><Verify /></ProtectedRoute>} />
-      <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminHome /></ProtectedRoute>} />
+      <Route path="/admin/*" element={<ProtectedRoute roles={['admin']}><AdminRoutes /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>

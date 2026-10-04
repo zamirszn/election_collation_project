@@ -12,8 +12,8 @@ A mobile-first web app for collating election results from polling units in real
 | 2 | **Agent portal:** result form with live validation, multi-photo upload with compression and SHA-256 hash, offline queue, atomic submit | ✅ Done |
 | 3 | **Officer verification:** PU list with live status, figures beside the zoomable EC8A, verify / flag / request correction | ✅ Done |
 | 4 | **Public dashboard:** party totals, charts, drill-down State → LGA → Ward → PU, progress at every level, live refresh | ✅ Done |
-| 5 | Admin console: elections, parties, CSV import for PUs and agents, audit viewer, export, lock switch | ⏳ Next |
-| 6 | PWA, mobile polish, load test, security review | ⬜ |
+| 5 | **Admin console:** elections, parties, CSV import for polling units and agents, users, audit viewer, results export, lock switch | ✅ Done |
+| 6 | PWA, mobile polish, load test, security review | ⏳ Next |
 
 ### What Feature 1 includes
 - `supabase/schema.sql`: all tables, DB-level checks (`total = valid + rejected`, `total ≤ accredited`), RLS on every table, helper functions, audit triggers on results, party votes, images, elections, parties and profiles, and the `ward_totals`, `lga_totals`, `state_totals` and `reporting_progress` views (flagged results are excluded from totals).
@@ -51,11 +51,28 @@ A mobile-first web app for collating election results from polling units in real
 - Live refresh: realtime events plus a 20-second timed refresh while the tab is visible.
 - Routes are code-split, so agents and officers never download the chart library.
 
+### What Feature 5 includes
+- **Run `supabase/05_admin_console.sql`** after `04_public_dashboard.sql` (once), and **deploy the `admin-users` Edge Function** (see "Deploy the admin-users function"). The SQL adds `profiles.disabled` and `profiles.email`, the `import_polling_units` and `export_results` functions, audit-log indexes, and a public `party-logos` bucket that only admins can write to.
+- Admin console at `/admin` (admins only, one lazy-loaded chunk): Overview, Elections, Parties, Polling units, Users, Audit log, Export.
+- **Elections:** create, edit, delete (blocked by the database once results exist), the **Lock / Unlock** switch with a confirmation that says what it does, and the public polling-unit visibility setting (`verified` or `all`), which replaces the SQL command from Feature 4.
+- **Parties:** add and edit acronym, name, colour and logo (PNG/JPEG/WebP under 512 KB). A party with recorded votes cannot be deleted.
+- **Polling units:** CSV import. The whole file is checked in the browser first (required columns, empty cells, duplicate or unsafe `pu_code`, non-numeric registered voters) and nothing is sent until it is clean. Import runs in batches of 500 and is repeatable: existing codes are updated, new ones added. Plus a searchable list.
+- **Users:** add one user of any role, import agents from CSV (with a pre-check that every polling unit exists, and a downloadable file of any rows that failed), edit role or assignment, reset a password, and **disable / enable** an account. Disabling takes effect on the next request: the database stops recognising the person's role, so every agent, officer and admin permission stops matching immediately.
+- **Audit log:** filter by table, action, date and record ID; expand a row to see exactly which fields changed (old value struck through, new value beside it) and who did it. Account creation and password resets are logged with the admin who did them; passwords are never logged.
+- **Export:** CSV of every polling unit's figures and party votes for an election. It includes flagged and unverified results with a `status` column (it is the raw record, not the public totals), and can optionally list polling units that have not reported. Text cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet never runs them as formulas.
+- **Fix to login:** phone numbers typed the Nigerian way (`0801 234 5678`) are now converted to `+234…` before sign-in, because Supabase stores phones in international format.
+
+**Why an Edge Function:** creating a login needs the `service_role` key, which must never reach the browser. The `admin-users` function holds it, checks that the caller is a signed-in, enabled admin on every request, creates the login and its profile together (rolling back the login if the profile fails), and writes the audit entry.
+
 ### Known gaps (planned)
 - Public viewers only receive realtime events for rows they may read (verified results), so unverified submissions appear on the next 20-second refresh. For election day with many viewers, cache the totals (materialized views or an edge cache) before launch; each viewer currently queries the database directly. Feature 6 covers this.
 - The public dashboard downloads about 220 KB gzipped (the chart library is about 100 KB of it). Check it on a throttled 3G profile in Feature 6; the table and share strip work without the chart if it needs trimming.
 - Flagged results are excluded from every total and from public pages.
 - Progress views count every polling unit on each request, which is fine for a state and needs materializing for a national election.
+- There is no "change my password" screen yet, so passwords set by an admin stay until an admin resets them (Feature 6).
+- Users created before Feature 5 (for example by SQL) have no stored email, so the Users list shows only their phone. This is display only; they can still log in.
+- Disabling an account blocks all access through the database at once, but does not revoke the person's Supabase session token. It is harmless on its own because the token grants no role.
+- Polling unit and ward moves are not blocked once results exist: re-importing a polling unit under a different ward moves its results with it.
 
 ## ✨ Features
 
@@ -87,7 +104,8 @@ collation/
 │   ├── hooks/               # useAuth, useSyncQueue, useLive, useElection
 │   ├── lib/                 # supabase, validate, queue, images, submit, areas, status
 │   └── App.jsx
-├── supabase/schema.sql, seed.sql
+├── supabase/schema.sql, 02…05_*.sql, seed.sql
+│   └── functions/admin-users/   # Edge Function (service_role lives here only)
 ├── netlify.toml
 └── .env.example
 ```
@@ -105,30 +123,78 @@ npm run dev              # http://localhost:5173
 ```
 
 ### Set up Supabase
-1. Create a project at supabase.com.
-2. Create a **private** Storage bucket named `result-sheets` **first** (the schema adds policies on it).
-3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/02_agent_submit.sql`, then `supabase/03_officer_review.sql`, then `supabase/04_public_dashboard.sql`, then `supabase/seed.sql`.
-4. Copy **Project URL** and **anon public key** from **Settings → API** into `.env`.
 
-> ⚠️ Never put the `service_role` key in the frontend or commit it to Git.
+Do these in order; each step depends on the one before it.
 
-### Create the first admin
-1. Add a user in **Supabase → Authentication → Users** (tick "Auto confirm").
-2. In the SQL editor:
+**1. Create the project.** At supabase.com choose **New project**, pick the region closest to your users, and save the database password somewhere safe.
+
+**2. Lock down sign-ups.** In **Authentication → Sign In / Providers**, switch **off** "Allow new users to sign up". Accounts are created only by an admin. (The dashboard's "Add user" button and the `admin-users` function still work.) Keep the **Email** provider on. If agents will log in with a phone number, also enable the **Phone** provider; if the dashboard insists on SMS provider details, use email logins instead.
+
+**3. Create the storage bucket** `result-sheets` (private). In **SQL Editor**, run:
 
 ```sql
-insert into profiles (id, full_name, role) values ('<user-uuid>', 'Admin', 'admin');
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('result-sheets', 'result-sheets', false, 5242880, array['image/jpeg'])
+on conflict (id) do nothing;
 ```
 
+(The app only ever uploads compressed JPEGs of about 1 MB, so 5 MB / JPEG-only is a safe cap. The bucket must stay private.)
+
+**4. Run the SQL files**, each once, in this order, in the SQL Editor (paste the whole file, **Run**):
+
+1. `supabase/schema.sql`
+2. `supabase/02_agent_submit.sql`
+3. `supabase/03_officer_review.sql`
+4. `supabase/04_public_dashboard.sql`
+5. `supabase/05_admin_console.sql`
+6. `supabase/seed.sql` (test data only; skip it for a real election)
+
+If one fails, fix the cause before running the next. Running a file twice will error on objects that already exist, which is expected.
+
+**5. Add the keys to `.env`.** From **Settings → API** copy the **Project URL** and the **anon public** key:
+
+```
+VITE_SUPABASE_URL=https://<ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<anon key>
+```
+
+> ⚠️ Never put the `service_role` key in the frontend, in `.env`, or in Git.
+
+**6. Create the first admin** (below), then **deploy the `admin-users` function** (below). Every later account is created from the admin console.
+
+**7. Check it works:** log in as the admin, open `/admin`, add a polling unit CSV and an agent, log in as that agent in a private window, submit a result, then open the public page `/` while logged out.
+
+### Create the first admin
+1. **Authentication → Users → Add user → Create new user**, tick **Auto Confirm User**.
+2. In the SQL Editor:
+
+```sql
+insert into profiles (id, full_name, email, role)
+values ('<user-uuid>', 'Admin', '<the email you used>', 'admin');
+```
+
+### Deploy the admin-users function
+Needs the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`npm i -g supabase` or your package manager's version).
+
+```bash
+supabase login
+supabase link --project-ref <your-project-ref>      # the <ref> in your project URL
+supabase functions deploy admin-users --no-verify-jwt
+```
+
+`--no-verify-jwt` is intentional: the function checks the caller itself (valid session, role `admin`, not disabled) and refuses everyone else. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to the function by Supabase; you set nothing. If you prefer the dashboard, create a function named `admin-users` under **Edge Functions**, paste `supabase/functions/admin-users/index.ts`, and turn off "Verify JWT".
+
+To confirm it deployed, log in as admin, go to **Users**, and add a user. A message saying the function "is not deployed yet" means the name or project link is wrong.
+
 ### Create a test agent
-Add another auth user, then:
+Easiest: **Admin → Users → Add a user**, role *Polling unit agent*, search the polling unit, set a password. (Or by SQL, after creating the auth user in the dashboard:)
 
 ```sql
 insert into profiles (id, full_name, role, polling_unit_id)
 values ('<user-uuid>', 'Test Agent', 'agent', (select id from polling_units where pu_code = '01-01-01-001'));
 ```
 
-## 📥 Importing Data (arrives in Feature 5)
+## 📥 Importing Data (Admin → Polling units / Users)
 
 **Polling units** (`polling_units.csv`)
 ```csv
@@ -154,10 +220,11 @@ Ada Obi,08012345678,ada@example.com,25-10-01-001,ChangeMe123!
 - [x] Row Level Security enabled on every table (schema.sql)
 - [x] Agents can only insert/update results for their assigned PU (policy + trigger)
 - [x] Storage policies restrict uploads per polling unit (bucket must be private)
-- [ ] `service_role` key is not in the repo or the frontend
-- [ ] Election **lock** switch tested (policies already respect `is_locked`)
+- [x] `service_role` key is used only inside the `admin-users` Edge Function (never in the repo or frontend)
+- [x] Public sign-ups disabled (Authentication settings)
+- [ ] Election **lock** switch tested: lock, then confirm an agent cannot submit and an officer cannot verify; unlock and confirm they can
 - [x] Audit triggers record every insert/update/delete on key tables
-- [ ] Default agent passwords changed on first login
+- [ ] Default agent passwords changed (admin reset until Feature 6 adds a change-password screen)
 
 ## ✅ Pre-Election Checklist
 
