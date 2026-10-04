@@ -11,8 +11,8 @@ A mobile-first web app for collating election results from polling units in real
 | 1 | **Foundation:** Supabase schema, RLS, audit trail, roll-up views, storage policies, auth, role-based routing, public shell with reporting progress | ✅ Done |
 | 2 | **Agent portal:** result form with live validation, multi-photo upload with compression and SHA-256 hash, offline queue, atomic submit | ✅ Done |
 | 3 | **Officer verification:** PU list with live status, figures beside the zoomable EC8A, verify / flag / request correction | ✅ Done |
-| 4 | Public dashboard: party totals, charts, drill-down State → PU, realtime | ⏳ Next |
-| 5 | Admin console: elections, parties, CSV import for PUs and agents, audit viewer, export, lock switch | ⬜ |
+| 4 | **Public dashboard:** party totals, charts, drill-down State → LGA → Ward → PU, progress at every level, live refresh | ✅ Done |
+| 5 | Admin console: elections, parties, CSV import for PUs and agents, audit viewer, export, lock switch | ⏳ Next |
 | 6 | PWA, mobile polish, load test, security review | ⬜ |
 
 ### What Feature 1 includes
@@ -42,18 +42,20 @@ A mobile-first web app for collating election results from polling units in real
 - Actions: **Verify**, **Request correction** (reason required, agent sees it and can resubmit), **Flag issue** (reason required). An agent edit sends a result back to "Submitted".
 - Stale-review protection: `review_result` only applies if the result has not changed since the officer opened it, so figures can never be verified unseen.
 
-### Known gaps (planned)
-- Officers can still change `status` through the raw API without the stale check; `review_result` is the supported path. Revoking direct status updates is on the security-review list (Feature 6).
-- The officer list loads up to 1,000 polling units per view (use the ward picker); pagination comes with the admin console.
-- Zoom is button / double-click based; pinch-to-zoom uses the browser's own scroll.
-- Photos on agent screens are still not viewable; the public dashboard (Feature 4) shows verified sheets.
-- Creating agent and officer logins needs the Supabase service key, so it will run in a Netlify/Edge function (Feature 5), never in the browser. Until then create officers with SQL, for example:
+### What Feature 4 includes
+- **Run `supabase/04_public_dashboard.sql`** after `03_officer_review.sql` (once). It adds `elections.public_pu_detail`, public read policies for published sheets, `verified_votes` on the totals views, progress views per state / LGA / ward, and a `pu_status` view.
+- Public pages, no login: `/` (all states), `/state/:id`, `/lga/:id`, `/ward/:id`, `/pu/:id`. Breadcrumbs, shareable links (election and mode are kept in the URL).
+- Each area shows: reporting progress ("1,204 of 3,500 polling units reported (34%)"), a share-of-votes strip, a bar chart and a results table, then the areas below it with their own progress and which party has the most votes there. No page declares a winner.
+- **All reported / Verified only** switch. "All reported" includes results not yet verified and says so on the page.
+- Polling unit page: entered figures, party votes and the EC8A photos with zoom. Controlled per election by `public_pu_detail`: `verified` (default) shows only officer-verified results, `all` also shows reported ones. Change it with `update elections set public_pu_detail = 'all' where id = 1;` until the admin console arrives.
+- Live refresh: realtime events plus a 20-second timed refresh while the tab is visible.
+- Routes are code-split, so agents and officers never download the chart library.
 
-```sql
-insert into profiles (id, full_name, role, ward_id)
-values ('<user-uuid>', 'Ward Officer', 'ward_officer', 1);
--- LGA officer: role 'lga_officer' with lga_id = 1
-```
+### Known gaps (planned)
+- Public viewers only receive realtime events for rows they may read (verified results), so unverified submissions appear on the next 20-second refresh. For election day with many viewers, cache the totals (materialized views or an edge cache) before launch; each viewer currently queries the database directly. Feature 6 covers this.
+- The public dashboard downloads about 220 KB gzipped (the chart library is about 100 KB of it). Check it on a throttled 3G profile in Feature 6; the table and share strip work without the chart if it needs trimming.
+- Flagged results are excluded from every total and from public pages.
+- Progress views count every polling unit on each request, which is fine for a state and needs materializing for a national election.
 
 ## ✨ Features
 
@@ -81,9 +83,9 @@ collation/
 ├── src/
 │   ├── lib/supabase.js      # Supabase client
 │   ├── pages/               # Login, agent/, officer/, admin/, public/
-│   ├── components/          # Layout, ProtectedRoute, ImageUploader, ZoomImage
-│   ├── hooks/               # useAuth, useSyncQueue
-│   ├── lib/                 # supabase, validate, queue, images, submit
+│   ├── components/          # Layout, ProtectedRoute, ImageUploader, ZoomImage, PartyResults
+│   ├── hooks/               # useAuth, useSyncQueue, useLive, useElection
+│   ├── lib/                 # supabase, validate, queue, images, submit, areas, status
 │   └── App.jsx
 ├── supabase/schema.sql, seed.sql
 ├── netlify.toml
@@ -105,7 +107,7 @@ npm run dev              # http://localhost:5173
 ### Set up Supabase
 1. Create a project at supabase.com.
 2. Create a **private** Storage bucket named `result-sheets` **first** (the schema adds policies on it).
-3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/02_agent_submit.sql`, then `supabase/03_officer_review.sql`, then `supabase/seed.sql`.
+3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/02_agent_submit.sql`, then `supabase/03_officer_review.sql`, then `supabase/04_public_dashboard.sql`, then `supabase/seed.sql`.
 4. Copy **Project URL** and **anon public key** from **Settings → API** into `.env`.
 
 > ⚠️ Never put the `service_role` key in the frontend or commit it to Git.
