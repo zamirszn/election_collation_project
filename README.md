@@ -9,8 +9,8 @@ A mobile-first web app for collating election results from polling units in real
 | # | Feature | Status |
 |---|---|---|
 | 1 | **Foundation:** Supabase schema, RLS, audit trail, roll-up views, storage policies, auth, role-based routing, public shell with reporting progress | ✅ Done |
-| 2 | Agent portal: result form with live validation, multi-image upload with compression and SHA-256 hash, offline queue | ⏳ Next |
-| 3 | Officer verification: PU list, side-by-side figures and EC8A, verify / flag / request correction | ⬜ |
+| 2 | **Agent portal:** result form with live validation, multi-photo upload with compression and SHA-256 hash, offline queue, atomic submit | ✅ Done |
+| 3 | Officer verification: PU list, side-by-side figures and EC8A, verify / flag / request correction | ⏳ Next |
 | 4 | Public dashboard: party totals, charts, drill-down State → PU, realtime | ⬜ |
 | 5 | Admin console: elections, parties, CSV import for PUs and agents, audit viewer, export, lock switch | ⬜ |
 | 6 | PWA, mobile polish, load test, security review | ⬜ |
@@ -23,8 +23,19 @@ A mobile-first web app for collating election results from polling units in real
 - App: login (phone or email), `AuthProvider`, `ProtectedRoute`, role-based portals (stubs), public page with reporting progress and the unofficial disclaimer on every page.
 - `supabase/seed.sql`: five test parties, a test election, 1 state, 1 LGA, 2 wards, 4 polling units.
 
+### What Feature 2 includes
+- **Run `supabase/02_agent_submit.sql`** after `schema.sql` (SQL editor, once). It adds the `submit_result` function, which saves the figures and party votes in one transaction and rejects party votes that do not add up to valid votes. It also closes a gap from Feature 1: agents can no longer change party votes or images on a verified result.
+- Agent dashboard: assigned polling unit, elections with status (Not started / Submitted / Verified / Needs correction), the officer's flag reason, and a banner for anything waiting to send.
+- Result form: live checks (accredited ≤ registered, total ≤ accredited, party votes = valid votes), total cast calculated automatically, party logo or coloured badge per party, a photo is required before submitting.
+- Photos: camera or gallery, several per submission, compressed to JPEG ≤ 1 MB, SHA-256 hash of the uploaded bytes stored with each image, content-addressed paths so retries never duplicate.
+- Offline tolerance: the form is saved as a draft on the phone after every change. On submit, figures and photos go into an IndexedDB queue that retries on reconnect and every 30 seconds. Network failures retry; rejections (locked election, failed validation) stop and show the reason.
+- Confirmation screen with timestamp and reference ID (first 8 characters of the result ID).
+
+**Test it:** log in as the test agent, open "Test Election", submit figures with a photo, then check the `results`, `party_votes`, `result_images` and `audit_log` tables. Switch the browser to offline in dev tools and submit again to see the queue.
+
 ### Known gaps (planned)
-- The rule "party votes must sum to valid votes" is enforced in the form first; Feature 2 adds a single atomic submit function so the database enforces it too.
+- Upload progress is a spinner for now, not a per-photo percentage.
+- Photos are not viewable in-app until the officer screen (Feature 3).
 - Creating agent logins needs the Supabase service key, so bulk agent creation will run in a Netlify/Edge function (Feature 5), never in the browser.
 
 ## ✨ Features
@@ -53,8 +64,9 @@ collation/
 ├── src/
 │   ├── lib/supabase.js      # Supabase client
 │   ├── pages/               # Login, agent/, officer/, admin/, public/
-│   ├── components/          # Layout, ProtectedRoute (more to come)
-│   ├── hooks/useAuth.jsx
+│   ├── components/          # Layout, ProtectedRoute, ImageUploader
+│   ├── hooks/               # useAuth, useSyncQueue
+│   ├── lib/                 # supabase, validate, queue, images, submit
 │   └── App.jsx
 ├── supabase/schema.sql, seed.sql
 ├── netlify.toml
@@ -76,7 +88,7 @@ npm run dev              # http://localhost:5173
 ### Set up Supabase
 1. Create a project at supabase.com.
 2. Create a **private** Storage bucket named `result-sheets` **first** (the schema adds policies on it).
-3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/seed.sql`.
+3. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/02_agent_submit.sql`, then `supabase/seed.sql`.
 4. Copy **Project URL** and **anon public key** from **Settings → API** into `.env`.
 
 > ⚠️ Never put the `service_role` key in the frontend or commit it to Git.
