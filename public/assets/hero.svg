@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 560" role="img" aria-labelledby="t">
+  <title id="t">A phone showing a verified polling unit result next to a ballot box</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6f4ed"/><stop offset="1" stop-color="#c9e6d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="560" rx="28" fill="url(#bg)"/>
+  <rect x="0" y="0" width="96" height="560" fill="#008751" opacity=".14"/>
+  <rect x="544" y="0" width="96" height="560" fill="#008751" opacity=".14"/>
+  <circle cx="320" cy="290" r="210" fill="#fff" opacity=".55"/>
+  <!-- phone -->
+  <rect x="168" y="44" width="272" height="470" rx="38" fill="#0f172a"/>
+  <rect x="182" y="62" width="244" height="434" rx="28" fill="#fff"/>
+  <rect x="182" y="62" width="244" height="64" rx="28" fill="#006b40"/>
+  <rect x="182" y="98" width="244" height="28" fill="#006b40"/>
+  <text x="200" y="92" font-family="Montserrat, Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Polling unit result</text>
+  <text x="200" y="114" font-family="Poppins, Arial, sans-serif" font-size="11" fill="#cfe9db">Form EC8A  |  Ward 03, Unit 011</text>
+  <!-- figures -->
+  <g font-family="Poppins, Arial, sans-serif" font-size="11" fill="#475569">
+    <text x="200" y="150">Registered</text><text x="410" y="150" text-anchor="end" fill="#0f172a" font-weight="600">742</text>
+    <text x="200" y="170">Accredited</text><text x="410" y="170" text-anchor="end" fill="#0f172a" font-weight="600">511</text>
+    <text x="200" y="190">Valid votes</text><text x="410" y="190" text-anchor="end" fill="#0f172a" font-weight="600">497</text>
+  </g>
+  <line x1="200" y1="203" x2="410" y2="203" stroke="#e2e8f0"/>
+  <!-- party bars -->
+  <g font-family="Montserrat, Arial, sans-serif" font-size="11" font-weight="700" fill="#334155">
+    <text x="200" y="228">A</text><rect x="222" y="217" width="150" height="14" rx="4" fill="#008751"/><text x="410" y="228" text-anchor="end" font-family="Poppins, Arial, sans-serif" font-weight="600">188</text>
+    <text x="200" y="256">B</text><rect x="222" y="245" width="118" height="14" rx="4" fill="#2563eb"/><text x="410" y="256" text-anchor="end" font-family="Poppins, Arial, sans-serif" font-weight="600">149</text>
+    <text x="200" y="284">C</text><rect x="222" y="273" width="96" height="14" rx="4" fill="#d97706"/><text x="410" y="284" text-anchor="end" font-family="Poppins, Arial, sans-serif" font-weight="600">121</text>
+    <text x="200" y="312">D</text><rect x="222" y="301" width="39" height="14" rx="4" fill="#7c3aed"/><text x="410" y="312" text-anchor="end" font-family="Poppins, Arial, sans-serif" font-weight="600">39</text>
+  </g>
+  <!-- photo of sheet -->
+  <rect x="200" y="334" width="100" height="92" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <g transform="rotate(-4 250 380)">
+    <rect x="216" y="344" width="68" height="72" rx="3" fill="#fff" stroke="#94a3b8"/>
+    <rect x="223" y="352" width="30" height="4" rx="2" fill="#64748b"/>
+    <rect x="223" y="362" width="54" height="3" rx="1.5" fill="#cbd5e1"/>
+    <rect x="223" y="369" width="54" height="3" rx="1.5" fill="#cbd5e1"/>
+    <rect x="223" y="376" width="54" height="3" rx="1.5" fill="#cbd5e1"/>
+    <rect x="223" y="383" width="40" height="3" rx="1.5" fill="#cbd5e1"/>
+    <path d="M224 404c6-8 10 2 16-4s9 4 14-2" fill="none" stroke="#1e293b" stroke-width="1.4"/>
+  </g>
+  <!-- verified pill -->
+  <rect x="312" y="344" width="98" height="30" rx="15" fill="#e6f4ed"/>
+  <circle cx="330" cy="359" r="9" fill="#008751"/>
+  <path d="M325.5 359l3.2 3.2 5.6-6.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="344" y="363" font-family="Poppins, Arial, sans-serif" font-size="12" font-weight="600" fill="#006b40">Verified</text>
+  <rect x="312" y="384" width="98" height="10" rx="5" fill="#e2e8f0"/>
+  <rect x="312" y="384" width="98" height="10" rx="5" fill="#008751" opacity=".25"/>
+  <text x="312" y="412" font-family="Poppins, Arial, sans-serif" font-size="10" fill="#64748b">Checked by ward officer</text>
+  <rect x="200" y="446" width="210" height="34" rx="10" fill="#008751"/>
+  <text x="305" y="468" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff">View ward totals</text>
+  <!-- ballot box -->
+  <g transform="translate(420 350)">
+    <rect x="30" y="-62" width="64" height="86" rx="4" fill="#fff" stroke="#94a3b8" transform="rotate(8 62 -19)"/>
+    <path d="M46 -34l7 7 14-16" fill="none" stroke="#008751" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(8 62 -19)"/>
+    <rect x="43" y="-6" width="38" height="4" rx="2" fill="#cbd5e1" transform="rotate(8 62 -19)"/>
+    <rect x="0" y="20" width="136" height="108" rx="10" fill="#006b40"/>
+    <rect x="0" y="20" width="136" height="22" rx="10" fill="#008751"/>
+    <rect x="38" y="26" width="60" height="9" rx="4.5" fill="#073b27"/>
+    <rect x="30" y="62" width="76" height="40" rx="6" fill="#fff"/>
+    <path d="M52 82l9 9 22-24" fill="none" stroke="#008751" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

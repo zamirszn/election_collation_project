@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
+import Home from './pages/Home'
 const Area = lazy(() => import('./pages/public/Area'))
 const PuDetail = lazy(() => import('./pages/public/PuDetail'))
 const AgentHome = lazy(() => import('./pages/agent/Home'))
@@ -14,7 +15,8 @@ export default function App() {
   return (
     <Suspense fallback={<p className="p-6 text-slate-500">Loading…</p>}>
     <Routes>
-      <Route path="/" element={<Area level="national" />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/results" element={<Area level="national" />} />
       <Route path="/state/:id" element={<Area level="state" />} />
       <Route path="/lga/:id" element={<Area level="lga" />} />
       <Route path="/ward/:id" element={<Area level="ward" />} />

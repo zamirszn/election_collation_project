@@ -37,7 +37,7 @@ export default function PuDetail() {
   return (
     <Layout>
       <nav className="mb-2 flex flex-wrap gap-1 text-sm text-ng-dark" aria-label="Breadcrumb">
-        <Link to={`/${qs}`} className="underline">All states</Link>
+        <Link to={`/results${qs}`} className="underline">All states</Link>
         {state && <span>/ <Link to={`/state/${state.id}${qs}`} className="underline">{state.name}</Link></span>}
         {lga && <span>/ <Link to={`/lga/${lga.id}${qs}`} className="underline">{lga.name}</Link></span>}
         {ward && <span>/ <Link to={`/ward/${ward.id}${qs}`} className="underline">{ward.name}</Link></span>}

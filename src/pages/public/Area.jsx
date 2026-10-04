@@ -78,7 +78,7 @@ export default function Area({ level }) {
   return (
     <Layout>
       <nav className="mb-2 flex flex-wrap gap-1 text-sm text-ng-dark" aria-label="Breadcrumb">
-        {level !== 'national' && <Link to={`/${qs}`} className="underline">All states</Link>}
+        {level !== 'national' && <Link to={`/results${qs}`} className="underline">All states</Link>}
         {data?.crumbs.map((c) => <span key={c.to}>/ <Link to={`${c.to}${qs}`} className="underline">{c.label}</Link></span>)}
       </nav>
       <h1 className="text-2xl font-bold">{data?.meta.name ?? 'Live results'}</h1>

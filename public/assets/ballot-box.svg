@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" role="img" aria-labelledby="t">
+  <title id="t">Ballot paper being dropped into a transparent ballot box</title>
+  <rect width="480" height="400" rx="24" fill="#f1f5f9"/>
+  <ellipse cx="240" cy="352" rx="150" ry="16" fill="#cbd5e1" opacity=".7"/>
+  <!-- ballot paper -->
+  <g transform="rotate(-6 240 96)">
+    <rect x="186" y="26" width="110" height="150" rx="6" fill="#fff" stroke="#94a3b8" stroke-width="2"/>
+    <rect x="198" y="40" width="50" height="7" rx="3.5" fill="#334155"/>
+    <g fill="#e2e8f0"><rect x="198" y="62" width="62" height="22" rx="4"/><rect x="198" y="92" width="62" height="22" rx="4"/><rect x="198" y="122" width="62" height="22" rx="4"/></g>
+    <rect x="268" y="62" width="14" height="22" rx="3" fill="none" stroke="#64748b" stroke-width="1.6"/>
+    <rect x="268" y="92" width="14" height="22" rx="3" fill="none" stroke="#64748b" stroke-width="1.6"/>
+    <rect x="268" y="122" width="14" height="22" rx="3" fill="none" stroke="#64748b" stroke-width="1.6"/>
+    <path d="M271 104l4 5 7-13" fill="none" stroke="#008751" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- box -->
+  <path d="M110 190h260l24 22v132a14 14 0 0 1-14 14H100a14 14 0 0 1-14-14V212z" fill="#ffffff" stroke="#94a3b8" stroke-width="3"/>
+  <rect x="86" y="190" width="308" height="34" rx="12" fill="#008751"/>
+  <rect x="190" y="200" width="100" height="12" rx="6" fill="#073b27"/>
+  <!-- ballots inside -->
+  <g opacity=".9">
+    <rect x="124" y="280" width="64" height="44" rx="4" fill="#e6f4ed" stroke="#9ccdb5" transform="rotate(-8 156 302)"/>
+    <rect x="206" y="268" width="64" height="48" rx="4" fill="#f8fafc" stroke="#cbd5e1" transform="rotate(5 238 292)"/>
+    <rect x="290" y="282" width="64" height="44" rx="4" fill="#e6f4ed" stroke="#9ccdb5" transform="rotate(10 322 304)"/>
+    <rect x="180" y="304" width="64" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1"/>
+  </g>
+  <!-- seal -->
+  <rect x="104" y="238" width="88" height="22" rx="4" fill="#fff" stroke="#008751" stroke-width="2"/>
+  <text x="148" y="253" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="10" font-weight="700" fill="#006b40">SEALED</text>
+</svg>

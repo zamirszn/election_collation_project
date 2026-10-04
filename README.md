@@ -13,6 +13,7 @@ A mobile-first web app for collating election results from polling units in real
 | 3 | **Officer verification:** PU list with live status, figures beside the zoomable EC8A, verify / flag / request correction | ✅ Done |
 | 4 | **Public dashboard:** party totals, charts, drill-down State → LGA → Ward → PU, progress at every level, live refresh | ✅ Done |
 | 5 | **Admin console:** elections, parties, CSV import for polling units and agents, users, audit viewer, results export, lock switch | ✅ Done |
+| H | **Homepage:** landing page at `/` with live track count, Nigerian elections guide, how it works, FAQ | ✅ Done |
 | 6 | PWA, mobile polish, load test, security review | ⏳ Next |
 
 ### What Feature 1 includes
@@ -44,7 +45,7 @@ A mobile-first web app for collating election results from polling units in real
 
 ### What Feature 4 includes
 - **Run `supabase/04_public_dashboard.sql`** after `03_officer_review.sql` (once). It adds `elections.public_pu_detail`, public read policies for published sheets, `verified_votes` on the totals views, progress views per state / LGA / ward, and a `pu_status` view.
-- Public pages, no login: `/` (all states), `/state/:id`, `/lga/:id`, `/ward/:id`, `/pu/:id`. Breadcrumbs, shareable links (election and mode are kept in the URL).
+- Public pages, no login: `/results` (all states), `/state/:id`, `/lga/:id`, `/ward/:id`, `/pu/:id`. Breadcrumbs, shareable links (election and mode are kept in the URL).
 - Each area shows: reporting progress ("1,204 of 3,500 polling units reported (34%)"), a share-of-votes strip, a bar chart and a results table, then the areas below it with their own progress and which party has the most votes there. No page declares a winner.
 - **All reported / Verified only** switch. "All reported" includes results not yet verified and says so on the page.
 - Polling unit page: entered figures, party votes and the EC8A photos with zoom. Controlled per election by `public_pu_detail`: `verified` (default) shows only officer-verified results, `all` also shows reported ones. Change it with `update elections set public_pu_detail = 'all' where id = 1;` until the admin console arrives.
@@ -63,6 +64,15 @@ A mobile-first web app for collating election results from polling units in real
 - **Fix to login:** phone numbers typed the Nigerian way (`0801 234 5678`) are now converted to `+234…` before sign-in, because Supabase stores phones in international format.
 
 **Why an Edge Function:** creating a login needs the `service_role` key, which must never reach the browser. The `admin-users` function holds it, checks that the caller is a signed-in, enabled admin on every request, creates the login and its profile together (rolling back the login if the profile fails), and writes the audit entry.
+
+### What the homepage includes
+The public front door is now `/` (the results dashboard moved to `/results`). No SQL changes and no new packages.
+- **Hero** with the unofficial-tool notice, then the **live track count**: polling units on the platform, results reported, results verified, a progress bar and coverage (states, LGAs, wards). It reads the `reporting_progress` view and refreshes with realtime events plus a 20-second timer, the same way the results pages do.
+- **Next elections**: days to go to 16 January 2027 (presidential and National Assembly) and 6 February 2027 (governorship and State Houses of Assembly).
+- **Nigerian elections guide** (`#elections`): national numbers, offices and how each winner is decided, the EC8A to EC8E collation chain, PVC / BVAS / IReV, the 2027 calendar with Done / Next / Upcoming markers, and the 2023 presidential result for reference.
+- **How it works** (`#how-it-works`) with the three illustrations in `public/assets`, **FAQ** (`#faq`, native `<details>`, no script) and a closing call to action.
+- **Editing the facts:** every date, count and result lives in `src/lib/electionFacts.js` with a "last reviewed" note. Update that one file when INEC changes a date or publishes the 2027 register.
+- **Type:** Montserrat for headings and numbers, Poppins for body text (loaded in `index.html`, set as `--font-display` and `--font-sans` in `src/index.css`). Body text is 16px or larger, with slate-700 or darker on white.
 
 ### Known gaps (planned)
 - Public viewers only receive realtime events for rows they may read (verified results), so unverified submissions appear on the next 20-second refresh. For election day with many viewers, cache the totals (materialized views or an edge cache) before launch; each viewer currently queries the database directly. Feature 6 covers this.
@@ -100,9 +110,10 @@ collation/
 ├── src/
 │   ├── lib/supabase.js      # Supabase client
 │   ├── pages/               # Login, agent/, officer/, admin/, public/
-│   ├── components/          # Layout, ProtectedRoute, ImageUploader, ZoomImage, PartyResults
-│   ├── hooks/               # useAuth, useSyncQueue, useLive, useElection
-│   ├── lib/                 # supabase, validate, queue, images, submit, areas, status
+│   ├── components/          # Layout, SiteHeader/Footer, LiveTrackCount, ProtectedRoute, ImageUploader, ZoomImage, PartyResults
+│   │   └── home/            # Hero, NextElection, ElectionsSection, HowItWorks, Faq, CallToAction
+│   ├── hooks/               # useAuth, useSyncQueue, useLive, useElection, useCountUp
+│   ├── lib/                 # supabase, validate, queue, images, submit, areas, status, electionFacts
 │   └── App.jsx
 ├── supabase/schema.sql, 02…05_*.sql, seed.sql
 │   └── functions/admin-users/   # Edge Function (service_role lives here only)

@@ -3,10 +3,23 @@
 @theme {
   --color-ng: #008751;
   --color-ng-dark: #006b40;
+  --color-ng-deep: #073b27;
   --color-ng-soft: #e6f4ed;
+  /* Body text is Poppins, headings and big numbers are Montserrat. Both are loaded in index.html. */
+  --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Montserrat", "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
-body { @apply bg-white text-slate-800 antialiased; }
-.btn { @apply inline-flex items-center justify-center rounded-lg bg-ng px-4 py-3 text-base font-semibold text-white hover:bg-ng-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ng disabled:opacity-50; }
-.btn-ghost { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-3 text-base font-medium text-slate-700 hover:bg-slate-50; }
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { @apply bg-white font-sans text-base leading-relaxed text-slate-800 antialiased; }
+  h1, h2, h3, h4 { @apply font-display tracking-tight text-slate-900; }
+  :focus-visible { outline: 3px solid #008751; outline-offset: 2px; }
+}
+
+.btn { @apply inline-flex items-center justify-center rounded-lg bg-ng px-5 py-3 text-base font-semibold text-white hover:bg-ng-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ng disabled:opacity-50; }
+.btn-ghost { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 px-5 py-3 text-base font-medium text-slate-700 hover:bg-slate-50; }
 .input { @apply w-full rounded-lg border border-slate-300 px-3 py-3 text-base focus:border-ng focus:outline-2 focus:outline-ng/30; }
+.skip-link { @apply sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ng-dark focus:shadow-lg; }
+.eyebrow { @apply font-display text-sm font-bold uppercase tracking-widest text-ng-dark; }
