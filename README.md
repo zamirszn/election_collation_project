@@ -6,6 +6,8 @@
 
 > **Positioning:** This is an unofficial party/observer result tracking tool. Only INEC's official collation and the IReV portal are legally authoritative. Every public page and the mobile app's store listing carry that notice.
 
+> **Rule for coding agents:** always pull the latest changes before starting any work. Details in section 15.
+
 ---
 
 ## 1. Overview
@@ -152,6 +154,31 @@ Requirements
 
 **Not changed:** public viewers have read-only access and never see unverified sheet photos unless the admin sets `public_pu_detail` to `all`.
 
+### 6.7 Results navigation flow
+
+The app is browsed the way the sheets are laid out: you go down one level at a time, and the polling unit screen is the equivalent of one sheet row.
+
+1. **Elections:** the user picks an election.
+2. **States:** the states the election covers (see 6.1).
+3. **LGAs:** the LGAs in the chosen state.
+4. **Polling units:** the polling units in the chosen LGA. Units are grouped under their ward heading (see Q11).
+5. **Polling unit detail:** everything known about that one unit.
+
+**Requirements**
+- N1. Every list level shows the rolled-up total and reporting progress for each item, for example "42 of 60 polling units verified".
+- N2. A breadcrumb (Election > State > LGA > Unit) and the Android back button return one level at a time.
+- N3. Everything shown is limited to the chosen election's scope.
+- N4. The same flow works on the website and in the mobile app (the app loads the web screens).
+- N5. The polling unit detail screen shows:
+  - Name, `pu_code` (the DELIM code), ward, LGA and state
+  - Registered voters and accredited voters
+  - Votes for every party in that election
+  - Valid votes, rejected votes and total votes cast
+  - The over-voting check, highlighted when total cast is above accredited
+  - Status: awaiting result, pending verification, verified, flagged, or no voting held (with reason)
+  - Time of last update, and the sheet photos as allowed by the election's `public_pu_detail` setting
+- N6. A unit with no result yet still opens and shows its register details with "Awaiting result", never zeros.
+
 ## 7. Monorepo Structure
 
 ```
@@ -245,7 +272,18 @@ collation/
 - Q8. Should the public default be verified results only, or all reported results with a label? (L3 assumes verified only.)
 - Q9. What is the expected peak number of people watching at once? This sets the caching and load-test target.
 - Q10. Do any viewers need a login for extra access, such as party stakeholders? L1 assumes everyone watches without an account.
+- Q11. The flow in 6.7 goes from LGA straight to polling units, but the sheets and the built app have a ward level between them. Should wards stay as their own screen (State > LGA > Ward > Unit), or only appear as headings inside the unit list as 6.7 assumes?
 
 ## 14. Out of Scope for Now
 
 OCR of result sheets, SMS/USSD submission, anomaly detection, heatmaps, multi-language UI, and native rewrites of the web screens.
+
+## 15. Working Agreement for Coding Agents
+
+Several people and agents change this repo, and the web app, mobile app and database depend on each other. Stale code causes conflicts and broken builds, so:
+
+1. **Always pull the latest changes before starting any work.** Run `git pull` on the working branch at the start of every session and every new task, before reading code or making edits.
+2. **Pull again before committing and pushing.** If other changes arrived in the meantime, bring them in and re-run the checks first.
+3. **Handle conflicts carefully.** If a pull brings conflicts or changes to the same files, resolve them without discarding anyone else's work, and stop to ask if the intent is unclear.
+4. **Re-read this PRD after pulling.** It may have changed, and the latest version is the source of truth.
+5. **Check `supabase/` for new migrations after pulling** before touching code that depends on the database.
