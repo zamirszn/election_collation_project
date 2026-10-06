@@ -18,9 +18,6 @@ export default function Hero() {
             <Link to="/results" className="btn">View live results</Link>
             <Link to="/login" className="btn-ghost bg-white">Agent or officer login</Link>
           </div>
-          <p className="mt-6 max-w-xl text-sm leading-relaxed text-slate-600">
-            This is a tracking tool run independently of INEC. Official results come only from INEC's collation and the IReV portal.
-          </p>
         </div>
         <div className="mx-auto w-full max-w-md md:max-w-none">
           <img
