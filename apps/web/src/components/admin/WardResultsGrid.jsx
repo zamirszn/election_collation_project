@@ -60,7 +60,7 @@ export function wardTotals(rows) {
 // The same column order as the grid, for the CSV button.
 export function wardCsvRows(rows, parties) {
   const head = ['S/N', 'PU code', 'PU name', 'Registered voters', 'Accredited voters', 'Status',
-    ...parties.map((p) => p.acronym), 'Valid votes', 'Rejected votes', 'Total votes cast', 'Over voting']
+    ...parties.map((p) => p.acronym), 'Valid votes', 'Rejected votes', 'Total votes cast', 'Check for over voting']
   const body = rows.map((r, i) => [
     i + 1, r.pu_code, r.pu_name, r.registered_voters, r.accredited_voters, r.status,
     ...parties.map((p) => r.party_votes?.[p.acronym] ?? ''),
@@ -71,7 +71,8 @@ export function wardCsvRows(rows, parties) {
     ...parties.map((p) => rows.filter(isCounted).reduce((s, r) => s + Number(r.party_votes?.[p.acronym] ?? 0), 0)),
     t.valid, t.rejected, t.cast,
     // Not a sum — the count of over-voting units, plus the excess they carry.
-    `${t.overVotingPus} over-voted unit(s)${t.overVotingPus ? `, ${t.overVotingVotes} votes above accredited in total` : ''}`]
+    `${t.overVotingPus} over-voted unit${t.overVotingPus === 1 ? '' : 's'}`
+      + (t.overVotingPus ? `, ${t.overVotingVotes} votes above accredited in total` : '')]
   return [head, ...body, foot]
 }
 
@@ -107,7 +108,7 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties }) 
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Valid votes</th>
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Rejected votes</th>
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Total votes cast</th>
-              <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Over voting</th>
+              <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Check for over voting</th>
             </tr>
           </thead>
 
