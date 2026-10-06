@@ -10,6 +10,7 @@ import Results from './Results'
 import ResultsArea from './ResultsArea'
 import WardGrid from './WardGrid'
 import ImportWorkbook from './ImportWorkbook'
+import Geography from './Geography'
 
 // All admin pages ship as one lazy chunk, so agents, officers and the public never download it.
 export default function AdminRoutes() {
@@ -19,6 +20,7 @@ export default function AdminRoutes() {
       <Route path="elections" element={<Elections />} />
       <Route path="parties" element={<Parties />} />
       <Route path="polling-units" element={<PollingUnits />} />
+      <Route path="geography" element={<Geography />} />
       <Route path="users" element={<Users />} />
       <Route path="audit" element={<Audit />} />
       <Route path="export" element={<Export />} />

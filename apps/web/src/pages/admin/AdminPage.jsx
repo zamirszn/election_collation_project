@@ -4,7 +4,7 @@ import Layout from '../../components/Layout'
 const LINKS = [
   ['/admin', 'Overview', true], ['/admin/results', 'Results'], ['/admin/import', 'Import results'],
   ['/admin/elections', 'Elections'], ['/admin/parties', 'Parties'],
-  ['/admin/polling-units', 'Polling units'], ['/admin/users', 'Users'],
+  ['/admin/polling-units', 'Polling units'], ['/admin/geography', 'Geography'], ['/admin/users', 'Users'],
   ['/admin/audit', 'Audit log'], ['/admin/export', 'Export'],
 ]
 
