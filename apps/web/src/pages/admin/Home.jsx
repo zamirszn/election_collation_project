@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { fmt } from '../../lib/areas'
+import ResultCharts from '../../components/admin/ResultCharts'
 import AdminPage from './AdminPage'
 
 const count = (table, filter) => {
@@ -47,6 +48,14 @@ export default function AdminHome() {
           </Link>
         )) : <p className="col-span-full text-slate-500">Loading…</p>}
       </div>
+
+      {/* Across every election, not inside one: the per-election bars in the list below answer "how
+          is this one doing", this answers "which one needs me". */}
+      <h2 className="mt-8 text-lg font-semibold">Across every election</h2>
+      {elections.length > 0
+        ? <ResultCharts rows={elections} nameKey="name" unitLabel="elections"
+            progressTitle="How far along each election is" />
+        : <p className="mt-2 text-slate-600">Nothing to chart yet.</p>}
 
       <h2 className="mt-8 text-lg font-semibold">Elections</h2>
       <p className="mt-1 text-sm text-slate-600">Open an election to work down through its states, local governments, wards and polling units.</p>

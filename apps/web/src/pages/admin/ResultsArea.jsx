@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import PartyResults from '../../components/PartyResults'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
+import ResultCharts from '../../components/admin/ResultCharts'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { fmt, pct } from '../../lib/areas'
@@ -116,6 +117,14 @@ export default function ResultsArea({ level }) {
 
           <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
           <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
+
+          {data.children.length > 0 && (
+            <>
+              <h2 className="mt-8 text-lg font-semibold">Progress and turnout</h2>
+              <ResultCharts rows={data.children} nameKey={cfg.childNameKey}
+                unitLabel={cfg.childLabel.toLowerCase()} />
+            </>
+          )}
 
           <h2 className="mb-3 mt-8 text-lg font-semibold">{cfg.childLabel}</h2>
           {data.children.length === 0 ? (

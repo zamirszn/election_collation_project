@@ -2,27 +2,31 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
+import ResultCharts from '../../components/admin/ResultCharts'
 import WardResultsGrid, { wardCsvRows } from '../../components/admin/WardResultsGrid'
+import PartyResults from '../../components/PartyResults'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
 import { toCsv, downloadCsv } from '../../lib/csv'
 import { fmt } from '../../lib/areas'
+import { partyTotals } from '../../lib/resultLevels'
 
 const PAGE = 100
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 async function loadWard(eid, wid) {
-  const [grid, fig, parties, election] = await Promise.all([
+  const [grid, fig, parties, election, totals] = await Promise.all([
     supabase.rpc('ward_results', { p_election: eid, p_ward: wid }),
     supabase.from('ward_figures').select('*').eq('election_id', eid).eq('ward_id', wid).maybeSingle(),
     supabase.from('parties').select('*').order('acronym'),
     supabase.from('elections').select('id,name,is_locked').eq('id', eid).maybeSingle(),
+    supabase.from('ward_totals').select('*').eq('election_id', eid).eq('ward_id', wid),
   ])
-  const failed = [grid, fig, parties, election].find((r) => r.error)
+  const failed = [grid, fig, parties, election, totals].find((r) => r.error)
   if (failed) throw new Error(failed.error.message)
   return {
-    rows: grid.data ?? [], figures: fig.data,
+    rows: grid.data ?? [], figures: fig.data, totalsRows: totals.data ?? [],
     parties: parties.data ?? [], election: election.data,
   }
 }
@@ -99,6 +103,15 @@ export default function WardGrid() {
         <>
           <FiguresSummary figures={f} />
           <FigureWarnings figures={f} />
+
+          <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
+          <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
+
+          {/* Ordered by turnout, not by progress: every unit in a ward is either counted or not, so
+              "furthest behind" is meaningless here and the outliers are what matter. */}
+          <h2 className="mt-8 text-lg font-semibold">Turnout by polling unit</h2>
+          <ResultCharts rows={rows} nameKey="pu_name" unitLabel="polling units"
+            withProgress={false} order="turnout" />
 
           <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
             <h2 className="text-lg font-semibold">Polling unit results</h2>
