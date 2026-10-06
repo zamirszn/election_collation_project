@@ -152,35 +152,43 @@ begin
       val := castv - rej;
 
       -- ---- how the valid votes split between the parties ----
-      -- Bayelsa's own shape: PDP leads, APC second, LP third, the rest minor — then each LGA pulls
-      -- the ranking its own way, so the comparison charts have regional character instead of the
-      -- same order everywhere.
+      --
+      -- THIS IS SYNTHETIC DATA AND NOT A CLAIM ABOUT ANY REAL ELECTION. The election is named
+      -- "Demo Governorship — Bayelsa" and dated 2027-02-06 precisely so it cannot be read as a real
+      -- return: Bayelsa's last governorship was 2023 and the next is 2027, and the figures below are
+      -- generated from a hash of the polling unit code, not collected from anywhere.
+      --
+      -- ADC is put first on purpose, so the situation room can be exercised with a leading party
+      -- other than the one the earlier fixture had. The order beneath it still carries regional
+      -- character — APC strong in NEMBE, LP in YENAGOA, PDP in KOLOKUMA/OPOKUMA — because a
+      -- comparison chart where every area has the same ranking has nothing to compare.
       delete from _demo_alloc;
       insert into _demo_alloc (party_id, weight)
       select pa.id,
-             (case pa.acronym when 'PDP'  then 0.40 when 'APC'  then 0.24 when 'LP'   then 0.14
-                              when 'NNPP' then 0.05 when 'APGA' then 0.04 when 'ADC'  then 0.03
+             (case pa.acronym when 'ADC'  then 0.45 when 'PDP'  then 0.22 when 'APC'  then 0.13
+                              when 'LP'   then 0.07 when 'NNPP' then 0.04 when 'APGA' then 0.03
                               when 'SDP'  then 0.02 when 'ADP'  then 0.02 when 'YPP'  then 0.02
                               else 0.01 end)
            * (case u.lga_name
-                -- the governor's own ground: PDP dominant
-                when 'KOLOKUMA/OPOKUMA' then case pa.acronym when 'PDP' then 1.9 when 'APC' then 0.5
-                                             when 'LP' then 0.6 else 0.7 end
-                when 'EKEREMOR'         then case pa.acronym when 'PDP' then 1.7 when 'APC' then 0.6
-                                             when 'LP' then 0.7 else 0.8 end
-                when 'SAGBAMA'          then case pa.acronym when 'PDP' then 1.8 when 'APC' then 0.5
-                                             when 'LP' then 0.7 else 0.8 end
-                when 'SOUTHERN IJAW'    then case pa.acronym when 'PDP' then 1.6 when 'APC' then 0.7
-                                             when 'LP' then 0.8 else 0.9 end
-                when 'BRASS'            then case pa.acronym when 'PDP' then 1.4 when 'APC' then 0.8
-                                             when 'LP' then 0.9 else 1.0 end
-                when 'OGBIA'            then case pa.acronym when 'PDP' then 1.3 when 'APC' then 0.9
-                                             when 'LP' then 1.0 else 1.0 end
+                -- Each LGA pulls the ranking its own way, so no two areas share an ordering. The
+                -- multiplier is small enough that it moves the places beneath ADC, not ADC itself.
+                when 'KOLOKUMA/OPOKUMA' then case pa.acronym when 'ADC' then 1.5 when 'PDP' then 1.6
+                                             when 'APC' then 0.6 when 'LP' then 0.7 else 0.8 end
+                when 'EKEREMOR'         then case pa.acronym when 'ADC' then 1.4 when 'PDP' then 1.5
+                                             when 'APC' then 0.7 when 'LP' then 0.8 else 0.8 end
+                when 'SAGBAMA'          then case pa.acronym when 'ADC' then 1.4 when 'PDP' then 1.5
+                                             when 'APC' then 0.6 when 'LP' then 0.8 else 0.8 end
+                when 'SOUTHERN IJAW'    then case pa.acronym when 'ADC' then 1.3 when 'PDP' then 1.4
+                                             when 'APC' then 0.8 when 'LP' then 0.9 else 0.9 end
+                when 'BRASS'            then case pa.acronym when 'ADC' then 1.2 when 'PDP' then 1.2
+                                             when 'APC' then 0.9 when 'LP' then 1.0 else 1.0 end
+                when 'OGBIA'            then case pa.acronym when 'ADC' then 1.1 when 'PDP' then 1.1
+                                             when 'APC' then 1.0 when 'LP' then 1.1 else 1.0 end
                 -- the two the APC and LP actually contest
-                when 'NEMBE'            then case pa.acronym when 'PDP' then 0.8 when 'APC' then 1.7
-                                             when 'LP' then 1.0 else 1.0 end
-                when 'YENAGOA'          then case pa.acronym when 'PDP' then 0.9 when 'APC' then 1.4
-                                             when 'LP' then 1.6 else 1.1 end
+                when 'NEMBE'            then case pa.acronym when 'ADC' then 1.1 when 'APC' then 1.7
+                                             when 'PDP' then 0.9 when 'LP' then 1.0 else 1.0 end
+                when 'YENAGOA'          then case pa.acronym when 'ADC' then 1.0 when 'APC' then 1.4
+                                             when 'LP' then 1.6 when 'PDP' then 0.9 else 1.1 end
                 else 1.0
               end)
            * (0.72 + 0.56 * pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':' || pa.acronym))
