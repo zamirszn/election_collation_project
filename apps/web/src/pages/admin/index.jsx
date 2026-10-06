@@ -9,6 +9,7 @@ import Export from './Export'
 import Results from './Results'
 import ResultsArea from './ResultsArea'
 import WardGrid from './WardGrid'
+import ImportWorkbook from './ImportWorkbook'
 
 // All admin pages ship as one lazy chunk, so agents, officers and the public never download it.
 export default function AdminRoutes() {
@@ -30,6 +31,7 @@ export default function AdminRoutes() {
       <Route path="results/:eid/state/:id" element={<ResultsArea level="state" />} />
       <Route path="results/:eid/lga/:id" element={<ResultsArea level="lga" />} />
       <Route path="results/:eid/ward/:id" element={<WardGrid />} />
+      <Route path="import" element={<ImportWorkbook />} />
 
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>
