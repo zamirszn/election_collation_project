@@ -88,7 +88,8 @@ export function QualityPanel({ figures }) {
           hint={awaiting === 0 ? 'Everything reported is verified' : `of ${fmt(reported)} reported — this is the review queue`}
           tone={awaiting > 0 ? 'warn' : 'plain'} />
         <Tile label="Held back pending review" value={heldShare == null ? '—' : `${heldShare}%`}
-          hint={flagged === 0 ? 'Nothing held back' : `${fmt(flaggedVotes)} votes over ${fmt(flagged)} flagged units`}
+          hint={flagged === 0 ? 'Nothing held back'
+            : `${fmt(flaggedVotes)} votes in ${fmt(flagged)} flagged unit${flagged === 1 ? '' : 's'}`}
           tone={flagged > 0 ? 'warn' : 'plain'} />
       </div>
     </section>
