@@ -2,18 +2,13 @@ import { Link } from 'react-router-dom'
 
 export default function SiteFooter({ full = false }) {
   const year = new Date().getFullYear()
-  const notice = (
-    <p className="text-sm leading-relaxed text-slate-600">
-      <strong className="font-semibold text-slate-800">Not an official INEC platform.</strong>{' '}
-      Results shown here are entered by party and observer agents and checked by collation officers using this tool.
-      Only INEC's own collation and its IReV portal are legally authoritative.
-    </p>
-  )
 
   if (!full) {
     return (
       <footer className="border-t border-slate-200 bg-slate-50">
-        <div className="mx-auto max-w-5xl px-4 py-5">{notice}</div>
+        <div className="mx-auto max-w-5xl px-4 py-5">
+          <p className="text-sm text-slate-600">&copy; {year} Results Tracker</p>
+        </div>
       </footer>
     )
   }
@@ -60,8 +55,7 @@ export default function SiteFooter({ full = false }) {
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-slate-300 md:flex-row md:items-start md:justify-between">
-          <p className="max-w-3xl leading-relaxed"><strong className="font-semibold text-white">Not an official INEC platform.</strong> Results shown here are entered by party and observer agents and checked by collation officers using this tool. Only INEC's own collation and its IReV portal are legally authoritative.</p>
-          <p className="shrink-0">&copy; {year} Results Tracker</p>
+          <p>&copy; {year} Results Tracker</p>
         </div>
       </div>
     </footer>

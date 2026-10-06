@@ -2,10 +2,6 @@ import { Link } from 'react-router-dom'
 
 const QA = [
   {
-    q: 'Is this an official INEC result?',
-    a: <>No. This is an independent tracking tool. Only INEC’s own collation and its IReV portal are legally authoritative. Use this site to compare what agents recorded against what is announced.</>,
-  },
-  {
     q: 'What is the difference between “reported” and “verified”?',
     a: <>A result is <strong className="font-semibold">reported</strong> once an agent submits it. It becomes <strong className="font-semibold">verified</strong> after a ward or LGA officer has compared the figures with the photo of the signed sheet. The results page lets you switch between the two.</>,
   },
