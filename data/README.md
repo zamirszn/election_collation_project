@@ -14,6 +14,62 @@ Hand-rolled deliberately. The only SheetJS build on npm is 0.18.5, which carries
 cannot be installed. It also matches the house idiom — `apps/web/src/lib/csv.js` exists for exactly
 the same reason.
 
+## `fetch-register.mjs` — a state's polling units from INEC
+
+```
+node data/fetch-register.mjs BAYELSA --out DIR [--register FILE] [--quiet]
+```
+
+Writes one CSV per state in `import_polling_units`'s exact shape —
+`state, lga, ward, pu_code, pu_name, registered_voters` — which is then loaded through that RPC.
+Also writes a `<state>-codes.txt` listing every code, so a load can be checked afterwards.
+
+**Why a snapshot and not a runtime call.** The source is IREV's JSON API, reached from
+`data/fetch-register.mjs`. It is undocumented, its key is scraped from a browser bundle, and it
+carries no licence or terms, so the app must never depend on it while serving a page. The script
+fetches the hierarchy **once**; the CSV is what gets committed to a load. This is also PRD **R10**,
+and it is what open question **Q6** (may register files be committed?) is about — hence the CSV
+lands outside the repo by default.
+
+### The two conversions that would silently corrupt the data
+
+- **Separators.** The API returns `06/05/13/043` with slashes; the schema and the ward workbooks use
+  `06-05-13-043` with hyphens. Converted on ingest. The API also offers `pu_code_string`
+  (`060513043`), which is a useful cross-check but is *not* the code we store.
+- **Names contain commas.** `STATE SCHOOL, OTUOKE` is a real polling unit. Every CSV here is read
+  with the app's own `lib/csv.js` rather than a split on `,` — a naive split shears the columns and
+  reads the registered-voter figure out of the wrong cell, which shows up as a few dozen units
+  loading with no register and a state total that does not reconcile.
+
+### The register is a second source, joined on the code
+
+The IREV API carries **no** registered-voter figure. Bayelsa's come from INEC's own
+*Bayelsa 2023 Governorship PU PVC Collection Figures* PDF
+(`https://inecnigeria.org/documents/Bayelsa-2023-Governorship-PU-PVC-Collection-Figures.pdf`,
+linked from `https://inecnigeria.org/statistics/pvc`), whose `Delimitation` column is the polling
+unit code in hyphen form already. Pass it with `--register`.
+
+**Join on the code, never on names.** Both sources are INEC's, and they still disagree: the PDF
+splits two polling unit names mid-word across a line wrap. Name drift between two publications is
+exactly how a silent mis-join happens.
+
+`--register` refuses to guess. A unit whose row is missing, or whose figure is blank, keeps
+`registered_voters = null` — a null register is deliberately *not* a zero, because a zero computes
+as 0% turnout and flags the unit as over-accredited. The script prints the total it computed so it
+can be checked against the source's published state figure (for Bayelsa: **1,056,862**).
+
+### Known defects in the source itself
+
+Not our bugs, and not correctable here — but they are why the importer reports a review list rather
+than trusting a file:
+
+- **`750` appears as the registered-voter figure on 150 polling units** (6.7% of the state, heavily
+  clustered in YENAGOA). It survives INEC's own published state total, and
+  `registered = collected + uncollected` still holds on every one of those rows, so it originates
+  upstream and cannot be corrected from here.
+- **Two polling units have zero registered voters** — `06-02-05-010` and `06-07-12-031`. INEC states
+  this is the real position; they simply have no register.
+
 ## `workbook-to-csv.mjs` — ward sheet → importer CSV
 
 ```
