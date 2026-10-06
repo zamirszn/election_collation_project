@@ -17,7 +17,7 @@ export default function AgentHome() {
     if (!profile?.polling_unit_id) return
     supabase.from('polling_units').select('pu_code,name,registered_voters,wards(name,lgas(name,states(name)))').eq('id', profile.polling_unit_id).maybeSingle().then(({ data }) => setPu(data))
     supabase.from('elections').select('*').order('election_date', { ascending: false }).then(({ data }) => setElections(data ?? []))
-    supabase.from('results').select('election_id,status,flag_reason,flag_type').then(({ data }) => setResults(Object.fromEntries((data ?? []).map((r) => [r.election_id, r]))))
+    supabase.from('results').select('election_id,status,flag_reason,flag_type').eq('polling_unit_id', profile.polling_unit_id).then(({ data }) => setResults(Object.fromEntries((data ?? []).map((r) => [r.election_id, r]))))
   }, [profile, items.length])
 
   if (!profile?.polling_unit_id) return <Layout title="Agent portal"><p>You have not been assigned a polling unit yet. Contact your coordinator.</p></Layout>

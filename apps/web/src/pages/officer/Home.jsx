@@ -29,12 +29,18 @@ export default function OfficerHome() {
   }, [profile])
 
   // Polling units in scope (public reference data, filtered here; results are protected by RLS).
+  // A by-election covers only part of the country, so intersect with the election's scope.
   useEffect(() => {
-    if (!wards.length) return
+    if (!wards.length || !eid) return
     let p = supabase.from('polling_units').select('id,pu_code,name,registered_voters,ward_id,wards(name)').order('pu_code').range(0, 999)
     p = wardId ? p.eq('ward_id', wardId) : p.in('ward_id', wards.map((w) => w.id))
-    p.then(({ data }) => { setPus(data ?? []); setLoading(false) })
-  }, [wards, wardId])
+    Promise.all([p, supabase.from('election_polling_units').select('polling_unit_id').eq('election_id', eid)])
+      .then(([units, scope]) => {
+        const covered = new Set((scope.data ?? []).map((r) => r.polling_unit_id))
+        setPus((units.data ?? []).filter((u) => covered.has(u.id)))
+        setLoading(false)
+      })
+  }, [wards, wardId, eid])
 
   const loadResults = useCallback(async () => {
     if (!eid) return

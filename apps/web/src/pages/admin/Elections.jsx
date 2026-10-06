@@ -1,36 +1,65 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { fmt } from '../../lib/areas'
+import { fmt, loadScopeForForm, scopeSummary } from '../../lib/areas'
+import ScopePicker from '../../components/ScopePicker'
 import AdminPage, { Msg } from './AdminPage'
 
 const TYPES = ['presidential', 'governorship', 'senatorial', 'house of representatives', 'state assembly', 'local government']
-const BLANK = { name: '', election_type: 'governorship', election_date: '', public_pu_detail: 'verified' }
+const BLANK = { name: '', election_type: 'governorship', election_date: '', public_pu_detail: 'verified', scope: { mode: 'all', areas: [] } }
 
 export default function Elections() {
   const [rows, setRows] = useState(null)
   const [progress, setProgress] = useState({})
+  const [scopes, setScopes] = useState({})
   const [form, setForm] = useState(null) // null | election fields (with id when editing)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    const [e, p] = await Promise.all([
+    const [e, p, a] = await Promise.all([
       supabase.from('elections').select('*').order('election_date', { ascending: false }),
       supabase.from('reporting_progress').select('*'),
+      supabase.from('election_areas').select('election_id,level,area_id'),
     ])
     if (e.error) setMsg({ bad: true, text: e.error.message })
     setRows(e.data ?? [])
     setProgress(Object.fromEntries((p.data ?? []).map((x) => [x.election_id, x])))
+    const byElection = {}
+    for (const r of a.data ?? []) (byElection[r.election_id] ??= []).push(r)
+    setScopes(byElection)
   }, [])
   useEffect(() => { load() }, [load])
 
   const save = async (ev) => {
     ev.preventDefault(); setBusy(true); setMsg(null)
-    const payload = { name: form.name.trim(), election_type: form.election_type, election_date: form.election_date || null, public_pu_detail: form.public_pu_detail }
-    const { error } = form.id ? await supabase.from('elections').update(payload).eq('id', form.id) : await supabase.from('elections').insert(payload)
+    const { scope, ...fields } = form
+    const areas = scope?.areas ?? []
+    if (scope?.mode !== 'all' && areas.length === 0) {
+      setBusy(false)
+      return setMsg({ bad: true, text: 'Choose at least one area, or set the scope to “Every polling unit”.' })
+    }
+    const payload = { name: fields.name.trim(), election_type: fields.election_type, election_date: fields.election_date || null, public_pu_detail: fields.public_pu_detail }
+    let id = form.id
+    if (id) {
+      const { error } = await supabase.from('elections').update(payload).eq('id', id)
+      if (error) { setBusy(false); return setMsg({ bad: true, text: error.message }) }
+    } else {
+      const { data, error } = await supabase.from('elections').insert(payload).select('id').single()
+      if (error) { setBusy(false); return setMsg({ bad: true, text: error.message }) }
+      id = data.id
+    }
+    const { error: scopeError } = await supabase.rpc('set_election_scope', {
+      p_election: id,
+      p_areas: areas.map((a) => ({ level: a.level, area_id: a.id })),
+    })
     setBusy(false)
-    if (error) return setMsg({ bad: true, text: error.message })
+    if (scopeError) return setMsg({ bad: true, text: `Election saved, but its scope was not: ${scopeError.message}` })
     setMsg({ text: form.id ? 'Election updated.' : 'Election created.' }); setForm(null); load()
+  }
+
+  const edit = async (e) => {
+    setMsg(null)
+    setForm({ ...e, scope: await loadScopeForForm(e.id) })
   }
 
   const setLock = async (e, locked) => {
@@ -74,6 +103,11 @@ export default function Elections() {
               <option value="all">All reported results (including not yet verified)</option>
             </select>
           </label>
+          <div className="block text-sm font-medium">
+            <span>Covers</span>
+            <p className="mb-2 mt-1 text-sm font-normal text-slate-600">By-elections and re-runs usually cover only part of the country. Leave it as “Every polling unit” for a general election.</p>
+            <ScopePicker value={form.scope} onChange={(scope) => setForm((f) => ({ ...f, scope }))} />
+          </div>
           <div className="flex gap-2"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn-ghost" onClick={() => setForm(null)}>Cancel</button></div>
         </form>
       )}
@@ -89,13 +123,14 @@ export default function Elections() {
                     <p className="font-semibold">{e.name}</p>
                     <p className="text-sm text-slate-600">{[e.election_type, e.election_date].filter(Boolean).join(' · ')}</p>
                     {p && <p className="mt-1 text-sm text-slate-600">{fmt(p.reported_pus)} of {fmt(p.total_pus)} polling units reported · {fmt(p.verified_pus)} verified</p>}
+                    <p className="text-sm text-slate-600">Covers: {scopeSummary(scopes[e.id])}</p>
                     <p className="text-sm text-slate-600">Public polling unit pages: {e.public_pu_detail === 'all' ? 'all reported results' : 'verified results only'}</p>
                   </div>
                   <span className={`rounded-full px-3 py-1 text-sm ${e.is_locked ? 'bg-red-50 text-red-800' : 'bg-ng-soft text-ng-dark'}`}>{e.is_locked ? 'Locked' : 'Open'}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button className={e.is_locked ? 'btn-ghost' : 'btn'} onClick={() => setLock(e, !e.is_locked)}>{e.is_locked ? 'Unlock election' : 'Lock election'}</button>
-                  <button className="btn-ghost" onClick={() => { setMsg(null); setForm({ ...e }) }}>Edit</button>
+                  <button className="btn-ghost" onClick={() => edit(e)}>Edit</button>
                   <button className="btn-ghost" onClick={() => remove(e)}>Delete</button>
                 </div>
               </li>

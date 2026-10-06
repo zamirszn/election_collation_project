@@ -4,12 +4,15 @@ import PartyResults from '../../components/PartyResults'
 import { useElection } from '../../hooks/useElection'
 import { useLive } from '../../hooks/useLive'
 import { supabase, isConfigured } from '../../lib/supabase'
-import { LEVELS, CHILD_LABEL, sumByParty, fmt, pct } from '../../lib/areas'
+import { LEVELS, CHILD_LABEL, sumByParty, fmt, pct, loadElectionScope, scopeForLevel } from '../../lib/areas'
 
 async function loadArea(level, id, eid) {
   const cfg = LEVELS[level]
   const db = (t) => supabase.from(t)
-  const parties = (await db('parties').select('*')).data ?? []
+  const [parties, scope] = await Promise.all([
+    db('parties').select('*').then((r) => r.data ?? []),
+    loadElectionScope(eid),
+  ])
   let meta = { name: 'All states' }, crumbs = [], totalsRows, progress, children
 
   if (level === 'national') {
@@ -51,6 +54,11 @@ async function loadArea(level, id, eid) {
     ])
     childTotals = t.data ?? []; childProgress = p.data ?? []
   }
+  // A scoped election (a by-election) only lists the areas it covers. The totals and
+  // progress above already come from scope-aware views, so the roll-ups need no change.
+  const inScope = scopeForLevel(scope, level)
+  if (inScope) children = (children ?? []).filter((c) => inScope.has(c.id))
+
   return { parties, meta, crumbs, totalsRows: totalsRows ?? [], progress, children: children ?? [], childTotals, childProgress, puStatus }
 }
 
