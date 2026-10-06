@@ -31,7 +31,7 @@ export default function SiteFooter({ full = false }) {
           <h2 className="font-display text-sm font-bold uppercase tracking-widest text-white">Explore</h2>
           <ul className={`mt-4 ${col}`}>
             <li><Link className={a} to="/results">Live results</Link></li>
-            <li><Link className={a} to="/#elections">Nigerian elections</Link></li>
+            <li><Link className={a} to="/elections">Nigerian elections</Link></li>
             <li><Link className={a} to="/#how-it-works">How it works</Link></li>
             <li><Link className={a} to="/#faq">FAQ</Link></li>
           </ul>

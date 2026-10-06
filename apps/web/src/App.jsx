@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
 import Home from './pages/Home'
+const Elections = lazy(() => import('./pages/Elections'))
 const Area = lazy(() => import('./pages/public/Area'))
 const PuDetail = lazy(() => import('./pages/public/PuDetail'))
 const AgentHome = lazy(() => import('./pages/agent/Home'))
@@ -16,6 +17,7 @@ export default function App() {
     <Suspense fallback={<p className="p-6 text-slate-500">Loading…</p>}>
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/elections" element={<Elections />} />
       <Route path="/results" element={<Area level="national" />} />
       <Route path="/state/:id" element={<Area level="state" />} />
       <Route path="/lga/:id" element={<Area level="lga" />} />

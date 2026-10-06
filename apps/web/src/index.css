@@ -21,5 +21,9 @@
 .btn { @apply inline-flex items-center justify-center rounded-lg bg-ng px-5 py-3 text-base font-semibold text-white hover:bg-ng-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ng disabled:opacity-50; }
 .btn-ghost { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 px-5 py-3 text-base font-medium text-slate-700 hover:bg-slate-50; }
 .input { @apply w-full rounded-lg border border-slate-300 px-3 py-3 text-base focus:border-ng focus:outline-2 focus:outline-ng/30; }
+/* An invalid field is marked by aria-invalid, so what the eye sees and what a screen reader
+   announces can never drift apart. The attribute selector is deliberate: .input is unlayered CSS, so
+   a Tailwind utility class such as border-red-400 would lose to it. */
+.input[aria-invalid="true"] { @apply border-red-400 bg-red-50 focus:border-red-500 focus:outline-red-300; }
 .skip-link { @apply sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ng-dark focus:shadow-lg; }
 .eyebrow { @apply font-display text-sm font-bold uppercase tracking-widest text-ng-dark; }

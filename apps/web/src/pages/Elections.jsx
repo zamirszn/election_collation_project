@@ -1,6 +1,14 @@
-import { NATIONAL_NUMBERS, OFFICES, OFF_CYCLE_STATES, TIMELINE, COLLATION_CHAIN, RESULTS_2023, daysUntil } from '../../lib/electionFacts'
+import Layout from '../components/Layout'
+import { NATIONAL_NUMBERS, OFFICES, OFF_CYCLE_STATES, TIMELINE, COLLATION_CHAIN, RESULTS_2023, daysUntil } from '../lib/electionFacts'
+import { fmtDate } from '../lib/areas'
 
-const fmtDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+// The reference material that used to sit on the homepage, moved here whole. None of it was wrong and
+// none of it was about this tool: a landing page's job is to say what the product does, and five
+// screens of INEC's rules got in the way of that. It is one link away now, which is where a reader
+// who wants it will look for it.
+//
+// Nothing here was rewritten on the way across — same figures, same sources note, same review date in
+// lib/electionFacts.js — so the page can still be checked against INEC the way it always could.
 
 function Numbers() {
   return (
@@ -19,7 +27,7 @@ function Numbers() {
 function Offices() {
   return (
     <div className="mt-10">
-      <h3 className="text-xl font-bold">What Nigerians vote for</h3>
+      <h2 className="text-xl font-bold">What Nigerians vote for</h2>
       <p className="mt-2 max-w-3xl text-slate-700">
         Voters must be 18 or older, registered, and present a Permanent Voter Card (PVC) at the polling unit where they are registered.
         The offices below are decided as the Constitution of 1999 (as amended) and the Electoral Act set out.
@@ -57,7 +65,7 @@ function Offices() {
 function Chain() {
   return (
     <div className="mt-12">
-      <h3 className="text-xl font-bold">From the polling unit to the national result</h3>
+      <h2 className="text-xl font-bold">From the polling unit to the national result</h2>
       <p className="mt-2 max-w-3xl text-slate-700">
         Votes are counted at the polling unit, in front of party agents and observers. Each level then adds up the sheets below it. A figure announced at a higher level should always match the sheets beneath it, which is why the signed EC8A matters.
       </p>
@@ -88,7 +96,7 @@ function Technology() {
         className="mx-auto w-full max-w-xs rounded-2xl"
       />
       <div>
-        <h3 className="text-xl font-bold">The tools INEC uses on election day</h3>
+        <h2 className="text-xl font-bold">The tools INEC uses on election day</h2>
         <dl className="mt-4 space-y-4">
           <div>
             <dt className="font-display text-base font-bold text-slate-900">Permanent Voter Card (PVC)</dt>
@@ -112,7 +120,7 @@ function Timeline() {
   const nextIdx = TIMELINE.findIndex((t) => daysUntil(t.date) >= 0)
   return (
     <div className="mt-12">
-      <h3 className="text-xl font-bold">The 2027 election calendar</h3>
+      <h2 className="text-xl font-bold">The 2027 election calendar</h2>
       <ol className="mt-6 space-y-0 border-l-2 border-slate-200">
         {TIMELINE.map((t, i) => {
           const d = daysUntil(t.date)
@@ -141,7 +149,7 @@ function Reference2023() {
   const r = RESULTS_2023
   return (
     <div className="mt-12">
-      <h3 className="text-xl font-bold">For reference: the 2023 presidential election</h3>
+      <h2 className="text-xl font-bold">For reference: the 2023 presidential election</h2>
       <p className="mt-2 max-w-3xl text-slate-700">
         INEC declared this result on 1 March 2023. The register then held {r.registered.toLocaleString()} voters, and turnout was about 27%. These are the four candidates with the most votes.
       </p>
@@ -172,24 +180,53 @@ function Reference2023() {
   )
 }
 
-export default function ElectionsSection() {
+const LOOKUP = [
+  {
+    q: 'Where do I check my voter registration and polling unit?',
+    a: <>On INEC's own portals: the <a className="font-medium text-ng-dark underline" href="https://cvr.inecnigeria.org" target="_blank" rel="noreferrer">voter registration portal</a> and the <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org/polling-units/" target="_blank" rel="noreferrer">polling unit locator</a>.</>,
+  },
+  {
+    q: 'When are the next elections?',
+    a: <>INEC fixed the presidential and National Assembly elections for Saturday 16 January 2027 and the governorship and State Houses of Assembly elections for Saturday 6 February 2027. See the calendar above, and check <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">INEC</a> if a date changes.</>,
+  },
+]
+
+export default function Elections() {
+  // `bare` like the homepage: this page brings its own container and heading, so Layout's title and
+  // max-width wrapper would only add a second h1 and a narrower column.
   return (
-    <section id="elections" aria-labelledby="elections-heading" className="mx-auto max-w-6xl px-4 pt-20">
-      <p className="eyebrow">Nigerian elections explained</p>
-      <h2 id="elections-heading" className="mt-2 text-3xl font-bold sm:text-4xl">How elections work in Nigeria</h2>
-      <p className="mt-4 max-w-3xl text-lg leading-relaxed text-slate-700">
-        INEC, the Independent National Electoral Commission, runs every federal and state election. Here is the scale of the exercise, what is on the ballot, how a winner is decided, and how a count travels from a classroom or a market square to Abuja.
-      </p>
-      <Numbers />
-      <Offices />
-      <Chain />
-      <Technology />
-      <Timeline />
-      <Reference2023 />
-      <p className="mt-8 max-w-3xl text-sm leading-relaxed text-slate-600">
-        Sources: INEC statements and published statistics, the Constitution of the Federal Republic of Nigeria 1999 (as amended), and the Electoral Act 2026. Always confirm dates and rules on{' '}
-        <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">inecnigeria.org</a>.
-      </p>
-    </section>
+    <Layout bare>
+      <div className="mx-auto max-w-6xl px-4 pb-4 pt-10">
+        <p className="eyebrow">Nigerian elections explained</p>
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">How elections work in Nigeria</h1>
+        <p className="mt-4 max-w-3xl text-lg leading-relaxed text-slate-700">
+          INEC, the Independent National Electoral Commission, runs every federal and state election. Here is the scale of the exercise, what is on the ballot, how a winner is decided, and how a count travels from a classroom or a market square to Abuja.
+        </p>
+        <Numbers />
+        <Offices />
+        <Chain />
+        <Technology />
+        <Timeline />
+        <Reference2023 />
+
+        <h2 className="mt-12 text-xl font-bold">Checking the official record</h2>
+        <div className="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+          {LOOKUP.map((item) => (
+            <details key={item.q} className="group px-5 py-1 sm:px-6">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-display text-base font-bold text-slate-900 marker:hidden [&::-webkit-details-marker]:hidden sm:text-lg">
+                {item.q}
+                <svg className="h-5 w-5 shrink-0 text-ng-dark transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M5.3 7.3a1 1 0 011.4 0L10 10.6l3.3-3.3a1 1 0 111.4 1.4l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4z" clipRule="evenodd" /></svg>
+              </summary>
+              <p className="pb-5 pr-8 leading-relaxed text-slate-700">{item.a}</p>
+            </details>
+          ))}
+        </div>
+
+        <p className="mt-8 max-w-3xl text-sm leading-relaxed text-slate-600">
+          Sources: INEC statements and published statistics, the Constitution of the Federal Republic of Nigeria 1999 (as amended), and the Electoral Act 2026. Always confirm dates and rules on{' '}
+          <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">inecnigeria.org</a>.
+        </p>
+      </div>
+    </Layout>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toCsv, downloadCsv } from '../../lib/csv'
 import { fmt } from '../../lib/areas'
+import { friendlyError } from '../../lib/messages'
 import AdminPage, { Msg } from './AdminPage'
 
 const PAGE = 1000
@@ -37,7 +38,7 @@ export default function Export() {
       const name = elections.find((e) => String(e.id) === eid)?.name ?? 'election'
       downloadCsv(`results-${slug(name)}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(out))
       setMsg({ text: `Exported ${fmt(out.length - 1)} polling units.` })
-    } catch (e) { setMsg({ bad: true, text: e.message || 'Export failed' }) }
+    } catch (e) { setMsg({ bad: true, text: friendlyError(e, 'build the export') }) }
     setBusy(false)
   }
 

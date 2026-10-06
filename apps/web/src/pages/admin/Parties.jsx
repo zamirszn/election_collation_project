@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { friendlyError } from '../../lib/messages'
 import AdminPage, { Msg } from './AdminPage'
 
 const BLANK = { acronym: '', name: '', color: '#64748b', logo_url: '' }
@@ -17,7 +18,7 @@ export default function Parties() {
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('parties').select('*').order('acronym')
-    if (error) setMsg({ bad: true, text: error.message })
+    if (error) setMsg({ bad: true, text: friendlyError(error, 'load the parties') })
     setRows(data ?? [])
   }, [])
   useEffect(() => { load() }, [load])
@@ -33,7 +34,7 @@ export default function Parties() {
     const path = `${(form.acronym || 'party').toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now()}.${ext}`
     const { error } = await supabase.storage.from('party-logos').upload(path, file, { contentType: file.type })
     setBusy(false)
-    if (error) return setMsg({ bad: true, text: `Upload failed: ${error.message}` })
+    if (error) return setMsg({ bad: true, text: friendlyError(error, 'upload the logo') })
     setForm((f) => ({ ...f, logo_url: supabase.storage.from('party-logos').getPublicUrl(path).data.publicUrl }))
   }
 
@@ -42,14 +43,14 @@ export default function Parties() {
     const payload = { acronym: form.acronym.trim().toUpperCase(), name: form.name.trim(), color: form.color || null, logo_url: form.logo_url || null }
     const { error } = form.id ? await supabase.from('parties').update(payload).eq('id', form.id) : await supabase.from('parties').insert(payload)
     setBusy(false)
-    if (error) return setMsg({ bad: true, text: error.code === '23505' ? 'A party with that acronym already exists.' : error.message })
+    if (error) return setMsg({ bad: true, text: error.code === '23505' ? 'A party with that acronym already exists.' : friendlyError(error, 'save the party') })
     setMsg({ text: 'Party saved.' }); setForm(null); load()
   }
 
   const remove = async (p) => {
     if (!window.confirm(`Delete ${p.acronym}? This cannot be undone.`)) return
     const { error } = await supabase.from('parties').delete().eq('id', p.id)
-    if (error) return setMsg({ bad: true, text: error.code === '23503' ? `${p.acronym} already has votes recorded, so it cannot be deleted.` : error.message })
+    if (error) return setMsg({ bad: true, text: error.code === '23503' ? `${p.acronym} already has votes recorded, so it cannot be deleted.` : friendlyError(error, `delete ${p.acronym}`) })
     setMsg({ text: `${p.acronym} deleted.` }); load()
   }
 

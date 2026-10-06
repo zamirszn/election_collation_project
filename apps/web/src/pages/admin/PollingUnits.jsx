@@ -66,7 +66,7 @@ export default function PollingUnits() {
       const { data, error } = await supabase.rpc('import_polling_units', { p_rows: check.good.slice(i, i + CHUNK) })
       if (error) {
         setProgress(null)
-        return setMsg({ bad: true, text: `Stopped after ${i} rows. ${error.message} Rows before this batch were saved. Fix the file and import again; polling units already saved are simply updated.` })
+        return setMsg({ bad: true, text: `Stopped after ${fmt(i)} rows. ${friendlyError(error, 'import this batch')} The rows before this batch were saved, so fix the file and import again — polling units already saved are simply updated.` })
       }
       added += data.added; updated += data.updated
     }

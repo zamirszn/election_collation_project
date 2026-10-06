@@ -19,7 +19,7 @@ export default function SiteHeader() {
     <>
       <NavLink to="/" end className={({ isActive }) => `${link} ${isActive ? active : ''}`}>Home</NavLink>
       <Link to="/results" className={`${link} ${onResults ? active : ''}`}>Live results</Link>
-      <Link to="/#elections" className={link}>Nigerian elections</Link>
+      <Link to="/elections" className={`${link} ${pathname === '/elections' ? active : ''}`}>Nigerian elections</Link>
       <Link to="/#how-it-works" className={link}>How it works</Link>
       <Link to="/#faq" className={link}>FAQ</Link>
     </>
@@ -27,10 +27,15 @@ export default function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+      {/* h-16 rather than py-3: pages that stick a second bar under this one (the live results
+          breadcrumb) need the header's height to be an exact, stated number, not whatever the
+          tallest button happens to be. The 1px border sits below the 64px, so `top-16` lines up. */}
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Link to="/" className="flex items-center gap-2.5" aria-label="Results Tracker home">
           <img src="/assets/favicon.svg" alt="" width="36" height="36" className="h-9 w-9" />
-          <span className="font-display text-lg font-extrabold leading-none text-slate-900">Results<span className="text-ng">Tracker</span></span>
+          {/* The wordmark is dropped below sm: at 360px it pushed the login button into two lines,
+              which then overran the fixed 64px. The logo mark still carries the link. */}
+          <span className="hidden font-display text-lg font-extrabold leading-none text-slate-900 sm:inline">Results<span className="text-ng">Tracker</span></span>
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">{items}</nav>

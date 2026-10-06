@@ -5,6 +5,7 @@ import { parseCsv, toCsv, downloadCsv } from '../../lib/csv'
 import { normalizePhone, isValidPhone } from '../../lib/phone'
 import { adminUsers, createUsers } from '../../lib/adminApi'
 import { fmt } from '../../lib/areas'
+import { friendlyError } from '../../lib/messages'
 import AdminPage, { Msg } from './AdminPage'
 import AreaPicker from './AreaPicker'
 
@@ -36,7 +37,7 @@ function AddUser({ onDone }) {
       const [r] = await createUsers([row])
       if (!r.ok) setMsg({ bad: true, text: r.error })
       else { setMsg({ text: `${f.full_name} can now log in with ${f.email || normalizePhone(f.phone)} and the password you set. Share it privately.` }); setF({ role: f.role, full_name: '', email: '', phone: '', password: '' }); setArea(null); onDone() }
-    } catch (err) { setMsg({ bad: true, text: err.message }) }
+    } catch (err) { setMsg({ bad: true, text: friendlyError(err, 'create the user') }) }
     setBusy(false)
   }
 
@@ -106,7 +107,7 @@ function ImportAgents({ onDone }) {
       const failed = valid.map((r, i) => ({ r, res: results[i] })).filter((x) => !x.res?.ok)
       setOutcome({ ok: valid.length - failed.length, failed })
       if (valid.length - failed.length) onDone()
-    } catch (err) { setOutcome({ ok: 0, failed: [], fatal: err.message }) }
+    } catch (err) { setOutcome({ ok: 0, failed: [], fatal: friendlyError(err, 'create the agents') }) }
     setProg(null); setRows(null)
   }
 
@@ -156,14 +157,14 @@ function UserRow({ u, me, onChanged, setMsg }) {
   const toggleDisabled = async () => {
     if (!window.confirm(u.disabled ? `Re-enable ${u.full_name}?` : `Disable ${u.full_name}? They will lose access immediately.`)) return
     const { error } = await supabase.from('profiles').update({ disabled: !u.disabled }).eq('id', u.id)
-    if (error) return setMsg({ bad: true, text: error.message })
+    if (error) return setMsg({ bad: true, text: friendlyError(error, u.disabled ? 're-enable this account' : 'disable this account') })
     setMsg({ text: u.disabled ? `${u.full_name} re-enabled.` : `${u.full_name} disabled.` }); onChanged()
   }
   const resetPw = async () => {
     const pw = window.prompt(`New password for ${u.full_name} (8+ characters):`, randomPassword())
     if (!pw) return
     try { await adminUsers({ action: 'reset_password', user_id: u.id, password: pw }); setMsg({ text: `Password changed for ${u.full_name}. Share it privately.` }) }
-    catch (err) { setMsg({ bad: true, text: err.message }) }
+    catch (err) { setMsg({ bad: true, text: friendlyError(err, 'change the password') }) }
   }
   const saveEdit = async () => {
     const roleChanged = role !== u.role
@@ -176,7 +177,7 @@ function UserRow({ u, me, onChanged, setMsg }) {
       lga_id: role === 'lga_officer' ? area.id : null,
     })
     const { error } = await supabase.from('profiles').update(patch).eq('id', u.id)
-    if (error) return setMsg({ bad: true, text: error.message })
+    if (error) return setMsg({ bad: true, text: friendlyError(error, 'save this person') })
     setEdit(false); setArea(null); setMsg({ text: `${u.full_name} updated.` }); onChanged()
   }
 
@@ -224,7 +225,7 @@ export default function Users() {
     if (role) query = query.eq('role', role)
     if (term) query = query.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`)
     const { data, error } = await query
-    if (error) setMsg({ bad: true, text: error.message })
+    if (error) setMsg({ bad: true, text: friendlyError(error, 'load the list of people') })
     setUsers(data ?? [])
   }, [q, role, page])
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t) }, [load])

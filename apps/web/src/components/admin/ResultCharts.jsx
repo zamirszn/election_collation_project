@@ -61,12 +61,12 @@ function buildRows(rows, nameKey) {
 
 function Panel({ title, note, legend, children }) {
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 p-4">
+    <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{title}</h3>
+        <h3 className="font-display text-base font-bold text-slate-900">{title}</h3>
         {legend}
       </div>
-      {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
+      {note && <p className="mt-1 text-sm text-slate-500">{note}</p>}
       <div className="mt-3">{children}</div>
     </section>
   )

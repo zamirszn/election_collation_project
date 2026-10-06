@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { friendlyError } from '../../lib/messages'
 import AdminPage, { Msg } from './AdminPage'
 
 const PAGE = 50
@@ -36,7 +37,7 @@ export default function Audit() {
     if (f.from) q = q.gte('created_at', new Date(`${f.from}T00:00:00`).toISOString())
     if (f.to) q = q.lt('created_at', new Date(new Date(`${f.to}T00:00:00`).getTime() + 86400000).toISOString())
     const { data, error } = await q
-    if (error) { setMsg({ bad: true, text: error.message }); return setRows([]) }
+    if (error) { setMsg({ bad: true, text: friendlyError(error, 'load the audit log') }); return setRows([]) }
     setMsg(null); setRows(data)
     const ids = [...new Set(data.map((r) => r.actor).filter(Boolean))].filter((id) => !names[id])
     if (ids.length) {

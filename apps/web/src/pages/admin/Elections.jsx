@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fmt, loadScopeForForm, scopeSummary } from '../../lib/areas'
+import { friendlyError } from '../../lib/messages'
 import ScopePicker from '../../components/ScopePicker'
 import AdminPage, { Msg } from './AdminPage'
 
@@ -21,7 +22,7 @@ export default function Elections() {
       supabase.from('reporting_progress').select('*'),
       supabase.from('election_areas').select('election_id,level,area_id'),
     ])
-    if (e.error) setMsg({ bad: true, text: e.error.message })
+    if (e.error) setMsg({ bad: true, text: friendlyError(e.error, 'load the elections') })
     setRows(e.data ?? [])
     setProgress(Object.fromEntries((p.data ?? []).map((x) => [x.election_id, x])))
     const byElection = {}
@@ -42,10 +43,10 @@ export default function Elections() {
     let id = form.id
     if (id) {
       const { error } = await supabase.from('elections').update(payload).eq('id', id)
-      if (error) { setBusy(false); return setMsg({ bad: true, text: error.message }) }
+      if (error) { setBusy(false); return setMsg({ bad: true, text: friendlyError(error, 'save the election') }) }
     } else {
       const { data, error } = await supabase.from('elections').insert(payload).select('id').single()
-      if (error) { setBusy(false); return setMsg({ bad: true, text: error.message }) }
+      if (error) { setBusy(false); return setMsg({ bad: true, text: friendlyError(error, 'save the election') }) }
       id = data.id
     }
     const { error: scopeError } = await supabase.rpc('set_election_scope', {
@@ -53,7 +54,7 @@ export default function Elections() {
       p_areas: areas.map((a) => ({ level: a.level, area_id: a.id })),
     })
     setBusy(false)
-    if (scopeError) return setMsg({ bad: true, text: `Election saved, but its scope was not: ${scopeError.message}` })
+    if (scopeError) return setMsg({ bad: true, text: `The election was saved, but the areas it covers were not. ${friendlyError(scopeError, 'save the areas it covers')}` })
     setMsg({ text: form.id ? 'Election updated.' : 'Election created.' }); setForm(null); load()
   }
 
@@ -68,14 +69,14 @@ export default function Elections() {
       : `Unlock "${e.name}"?\n\nAgents and officers will be able to change results again.`)
     if (!ok) return
     const { error } = await supabase.from('elections').update({ is_locked: locked }).eq('id', e.id)
-    if (error) return setMsg({ bad: true, text: error.message })
+    if (error) return setMsg({ bad: true, text: friendlyError(error, locked ? 'lock the election' : 'unlock the election') })
     setMsg({ text: locked ? `"${e.name}" is locked.` : `"${e.name}" is open.` }); load()
   }
 
   const remove = async (e) => {
     if (!window.confirm(`Delete "${e.name}"? This cannot be undone.`)) return
     const { error } = await supabase.from('elections').delete().eq('id', e.id)
-    if (error) return setMsg({ bad: true, text: error.code === '23503' ? 'This election already has results, so it cannot be deleted. Lock it instead.' : error.message })
+    if (error) return setMsg({ bad: true, text: error.code === '23503' ? 'This election already has results, so it cannot be deleted. Lock it instead.' : friendlyError(error, 'delete the election') })
     setMsg({ text: 'Election deleted.' }); load()
   }
 

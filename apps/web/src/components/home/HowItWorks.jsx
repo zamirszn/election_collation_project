@@ -1,42 +1,31 @@
 import { Link } from 'react-router-dom'
 
+// Four steps, one short paragraph each. The bullets and the three-card panel that used to sit under
+// them said the same things again at greater length, on a page whose whole job is to be read once
+// and believed. What a reader needs kept is the shape of the pipeline: a sheet, a check, a second
+// pair of eyes, a total.
+
 const STEPS = [
   {
     n: 1,
     title: 'An agent records the signed EC8A',
-    body: 'A party or observer agent logs in on their phone, enters registered voters, accredited voters, valid and rejected votes and each party’s votes, then photographs the signed sheet. Total votes cast is worked out for them.',
-    points: [
-      'Photos are shrunk to a JPEG under 1 MB and fingerprinted with SHA-256 before upload',
-      'On a weak network the entry waits in the phone and retries by itself',
-    ],
+    body: 'A party or observer agent logs in on their phone, enters the figures from the signed sheet and photographs it. The entry is saved on the phone as it is typed, so a weak signal does not lose it.',
     img: { src: '/assets/ec8a-sheet.svg', alt: 'A sketch of a polling unit result sheet with figures, party rows, signatures and a stamp', w: 420, h: 540 },
   },
   {
     n: 2,
     title: 'The arithmetic is checked, and oddities are flagged',
-    body: 'The form refuses figures that cannot be true, and the database repeats the same checks, so a bad entry cannot slip in through another route. But a sheet that itself looks odd is a different matter: those figures are recorded as read, marked red and counted, because a real over-vote must never be quietly dropped.',
-    points: [
-      'Party votes must add up to valid votes, and total cast is always valid plus rejected',
-      'Accredited above registered, or total cast above accredited, is recorded and flagged red — never blocked',
-    ],
+    body: 'The party votes must add up to the valid votes, and total votes cast is always valid plus rejected. Figures that look wrong are a different matter: they are recorded as read and marked red, never blocked, because an over-vote is a real result and must never be quietly dropped.',
   },
   {
     n: 3,
-    title: 'An officer compares figures with the photo',
-    body: 'A ward or LGA officer sees the entered figures beside the zoomable photo and checks that the photo has not been altered since upload. They then verify the result, ask for a correction, or flag a problem. Officers cannot change the figures.',
-    points: [
-      'The stored hash is compared with the photo as it is today',
-      'If the agent edits a result later, it goes back to “submitted” for another review',
-    ],
+    title: 'An officer compares the figures with the photo',
+    body: 'A ward or LGA officer sees the entry beside the zoomable photo, checks that the photo has not been altered since upload, and then verifies it, asks for a correction, or flags a problem. Officers cannot change the figures themselves.',
   },
   {
     n: 4,
     title: 'Totals roll up and the public can look',
-    body: 'Verified and reported figures are added up by ward, LGA, state and nationally. Anyone can open a state, then an LGA, a ward and a polling unit, with no login. A result an officer has raised an issue with is left out of every total — but an over-voted result is not: it is a real figure, so it stays in and is marked red.',
-    points: [
-      'A switch shows either all reported results or verified results only',
-      'The page refreshes itself every 20 seconds while it is open',
-    ],
+    body: 'Reported and verified figures add up by ward, LGA, state and nationally. Anyone can drill from a state down to a single polling unit with no login, and the page refreshes itself as results arrive.',
     img: { src: '/assets/ballot-box.svg', alt: 'A ballot paper being dropped into a transparent ballot box', w: 480, h: 400 },
   },
 ]
@@ -59,14 +48,6 @@ export default function HowItWorks() {
                 <h3 className="text-xl font-bold sm:text-2xl"><span className="sr-only">Step {s.n}: </span>{s.title}</h3>
               </div>
               <p className="mt-4 max-w-2xl leading-relaxed text-slate-700">{s.body}</p>
-              <ul className="mt-4 space-y-2">
-                {s.points.map((p) => (
-                  <li key={p} className="flex gap-3 text-slate-700">
-                    <svg className="mt-1 h-5 w-5 shrink-0 text-ng" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z" clipRule="evenodd" /></svg>
-                    <span className="leading-relaxed">{p}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
             {s.img && (
               <img src={s.img.src} alt={s.img.alt} width={s.img.w} height={s.img.h} loading="lazy" className="mx-auto w-full max-w-xs rounded-2xl md:max-w-none" />
@@ -75,20 +56,7 @@ export default function HowItWorks() {
         ))}
       </ol>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        {[
-          ['Audit trail', 'Every change to a result, party vote, image, election or account is logged with who made it and what changed.'],
-          ['Election lock', 'An admin can freeze an election so that no figure can be edited while the count is being finalised.'],
-          ['No self sign-up', 'Agents and officers are created by an admin. Nobody can register themselves to enter results.'],
-        ].map(([t, d]) => (
-          <div key={t} className="rounded-2xl bg-ng-soft p-5">
-            <h3 className="text-base font-bold text-ng-deep">{t}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-700">{d}</p>
-          </div>
-        ))}
-      </div>
-
-      <p className="mt-6 text-slate-700">
+      <p className="mt-8 text-slate-700">
         Want to see the numbers? <Link to="/results" className="font-semibold text-ng-dark underline">Open the live results</Link>.
       </p>
     </section>
