@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { NEXT_ELECTIONS, daysUntil } from '../../lib/electionFacts'
 
 function When({ days }) {
@@ -24,6 +25,11 @@ export default function NextElection() {
       <p className="mt-4 max-w-3xl text-sm leading-relaxed text-slate-600">
         INEC moved both dates forward in February 2026, after the Electoral Act 2026 replaced the 2022 Act. Dates can still change, so confirm them on{' '}
         <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">inecnigeria.org</a>.
+      </p>
+      {/* Where the reference material that used to fill this page now lives. */}
+      <p className="mt-4 text-slate-700">
+        New to how the count works? <Link to="/elections" className="font-semibold text-ng-dark underline">How elections work in Nigeria</Link>
+        {' '}covers the offices, the forms and the calendar.
       </p>
     </section>
   )

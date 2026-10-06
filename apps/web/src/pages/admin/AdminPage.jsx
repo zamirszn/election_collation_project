@@ -1,30 +1,20 @@
-import { NavLink } from 'react-router-dom'
-import Layout from '../../components/Layout'
-
-const LINKS = [
-  ['/admin', 'Overview', true], ['/admin/results', 'Results'], ['/admin/import', 'Import results'],
-  ['/admin/elections', 'Elections'], ['/admin/parties', 'Parties'],
-  ['/admin/polling-units', 'Polling units'], ['/admin/geography', 'Geography'], ['/admin/users', 'Users'],
-  ['/admin/audit', 'Audit log'], ['/admin/export', 'Export'],
-]
+import DashboardShell from '../../components/admin/DashboardShell'
 
 export function Msg({ msg }) {
   if (!msg) return null
   return <p role={msg.bad ? 'alert' : 'status'} className={`mt-3 rounded-lg p-3 text-sm ${msg.bad ? 'bg-red-50 text-red-800' : 'bg-ng-soft text-ng-dark'}`}>{msg.text}</p>
 }
 
-export default function AdminPage({ title, children }) {
+// Every admin screen renders through here, which is why the console's whole look lives in one place:
+// changing this file changes all ten pages at once, and a new page is a dashboard page by default
+// rather than by remembering to copy the layout.
+//
+// `actions` is for the one or two buttons a page wants next to its title (a "New election", a
+// "Download CSV") — on the same line as the heading on a desktop, and in the flow on a phone.
+export default function AdminPage({ title, subtitle, actions, children }) {
   return (
-    <Layout title={title}>
-      <nav aria-label="Admin sections" className="-mt-2 mb-6 flex flex-wrap gap-2">
-        {LINKS.map(([to, label, end]) => (
-          <NavLink key={to} to={to} end={end}
-            className={({ isActive }) => `rounded-full border px-3 py-1.5 text-sm ${isActive ? 'border-ng bg-ng text-white' : 'border-slate-300 hover:bg-slate-50'}`}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+    <DashboardShell title={title} subtitle={subtitle} actions={actions}>
       {children}
-    </Layout>
+    </DashboardShell>
   )
 }

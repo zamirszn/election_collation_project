@@ -29,14 +29,6 @@ const QA = [
     q: 'Does it work with a poor network?',
     a: <>Yes, within limits. The form is saved on the phone as you type, and a submission waits in a queue and retries when the connection returns. A submission the server rejects, for example because the election is locked, stops and shows the reason.</>,
   },
-  {
-    q: 'When are the next elections?',
-    a: <>INEC fixed the presidential and National Assembly elections for Saturday 16 January 2027 and the governorship and State Houses of Assembly elections for Saturday 6 February 2027. Dates can change, so <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">check INEC</a>.</>,
-  },
-  {
-    q: 'Where do I check my voter registration and polling unit?',
-    a: <>On INEC’s own portals: the <a className="font-medium text-ng-dark underline" href="https://cvr.inecnigeria.org" target="_blank" rel="noreferrer">voter registration portal</a> and the <a className="font-medium text-ng-dark underline" href="https://www.inecnigeria.org/polling-units/" target="_blank" rel="noreferrer">polling unit locator</a>.</>,
-  },
 ]
 
 export default function Faq() {
@@ -56,7 +48,10 @@ export default function Faq() {
         ))}
       </div>
       <p className="mt-6 text-slate-700">
-        Still unsure? <Link to="/login" className="font-semibold text-ng-dark underline">Log in</Link> if you already have an account, or ask the organisation that gave you access.
+        Questions about INEC's own rules, dates and voter registration are answered on{' '}
+        <Link to="/elections" className="font-semibold text-ng-dark underline">how elections work in Nigeria</Link>.
+        Still unsure about access? <Link to="/login" className="font-semibold text-ng-dark underline">Log in</Link> if
+        you already have an account, or ask the organisation that gave you access.
       </p>
     </section>
   )
