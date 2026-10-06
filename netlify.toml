@@ -6,6 +6,17 @@
 [build.environment]
   NODE_VERSION = "20"
 
+  # Vite inlines every VITE_* variable into the client bundle at build time — that is the only way
+  # the browser gets the Supabase URL and anon key at all, so finding them in dist/ is the build
+  # working, not a leak. The anon key is meant to be public: its JWT carries "role":"anon" and
+  # everything it can reach is decided by row level security, so it grants nothing by itself.
+  #
+  # Netlify's secrets scan cannot see that distinction and fails the build on sight of the values.
+  # Omitting these two keys by name, rather than setting SECRETS_SCAN_ENABLED=false, keeps the scan
+  # armed for everything else — if the service role key ever reached the bundle, the build still
+  # fails, which is the case worth catching.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
