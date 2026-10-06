@@ -17,6 +17,10 @@ export function sumByParty(rows, field) {
 }
 export const fmt = (n) => Number(n ?? 0).toLocaleString()
 export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
+// A date as a person reads it: "6 February 2027", not "2027-02-06". Parsed as local midnight rather
+// than UTC, so a date stored as 2027-02-06 does not display as the 5th west of Greenwich.
+export const fmtDate = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'no date set')
+export const titleCase = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '')
 
 // Which areas an election covers. An election with no scope rows covers everything
 // (`scoped: false`), so callers only filter when `scoped` is true.

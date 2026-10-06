@@ -5,14 +5,21 @@ export async function adminUsers(body) {
   const { data, error } = await supabase.functions.invoke('admin-users', { body })
   if (error) {
     let text = error.message
+    let fromFunction = false
     const status = error.context?.status
     if (status === 404) text = 'The admin-users function is not deployed yet. See "Deploy the admin-users function" in the README.'
     else {
-      try { const j = await error.context.json(); if (j?.error) text = j.error } catch { /* keep message */ }
+      try { const j = await error.context.json(); if (j?.error) { text = j.error; fromFunction = true } } catch { /* keep message */ }
     }
-    throw new Error(text)
+    // `friendly` marks text this project wrote, so lib/messages.js shows it as-is instead of
+    // replacing it with the generic fallback. Anything not marked stays mapped, so a raw Postgres
+    // message can never reach a user through this path.
+    const err = new Error(text)
+    err.friendly = fromFunction
+    if (status) err.status = status
+    throw err
   }
-  if (data?.error) throw new Error(data.error)
+  if (data?.error) throw Object.assign(new Error(data.error), { friendly: true })
   return data
 }
 
