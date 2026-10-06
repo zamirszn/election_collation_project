@@ -58,9 +58,17 @@ const esc = (v) => {
 // governorship is used: it is the one whose delimitation is current, and it covers the whole state
 // rather than a single constituency.
 console.log(`${stateName}: finding an election to read the hierarchy from…`)
-const elections = await get('/elections')
-const forState = elections.data.filter((e) => (e.state?.name ?? '').toUpperCase() === stateName)
-if (!forState.length) throw new Error(`No elections found for state "${stateName}". Check the spelling.`)
+// `/elections` returns at most 400 rows, carries no pagination cursor, and ignores page/per_page —
+// so filtering that one list by state silently finds nothing for any state whose elections fall past
+// the cap. Abia is one of them, and the failure reads as "no such state", which is the wrong thing
+// to go and check. The API does filter server-side by state_id and `/states` is complete, so resolve
+// the name to an id first and then ask for exactly the elections wanted.
+const states = await get('/states')
+const match = (states.states ?? []).find((s) => String(s.name ?? '').toUpperCase() === stateName)
+if (!match) throw new Error(`No Nigerian state called "${stateName}". Check the spelling.`)
+const elections = await get(`/elections?state_id=${match.state_id}`)
+const forState = elections.data ?? []
+if (!forState.length) throw new Error(`The API returned no elections for ${stateName} (state_id ${match.state_id}).`)
 
 const pick = forState
   .filter((e) => e.domain_type === 'App\\Models\\State')
