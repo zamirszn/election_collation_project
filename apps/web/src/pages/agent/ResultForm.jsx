@@ -133,6 +133,8 @@ export default function ResultForm() {
       <p className="mt-2 text-sm text-slate-600">Party votes so far: <strong>{v.partySum}</strong>{form.valid !== '' && <> of <strong>{form.valid}</strong> valid votes</>}</p>
 
       {v.errors.length > 0 && <ul role="alert" className="mt-4 space-y-1 rounded-lg bg-red-50 p-3 text-sm text-red-800">{v.errors.map((m) => <li key={m}>{m}</li>)}</ul>}
+      {/* Not an error: the figures below are recorded as read and flagged for an officer. */}
+      {v.warnings.length > 0 && <ul className="mt-4 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{v.warnings.map((m) => <li key={m}>{m}</li>)}</ul>}
 
       <h2 className="mb-2 mt-6 text-lg font-semibold">Photo of the signed result sheet (EC8A)</h2>
       {existing?.result_images?.length > 0 && <p className="mb-2 text-sm text-slate-600">{existing.result_images.length} photo(s) already uploaded. Add more only if needed.</p>}

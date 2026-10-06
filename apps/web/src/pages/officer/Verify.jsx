@@ -70,10 +70,20 @@ export default function Verify() {
   const votesByParty = Object.fromEntries((result?.party_votes ?? []).map((v) => [v.party_id, v.votes]))
   const partySum = Object.values(votesByParty).reduce((a, b) => a + b, 0)
   const checks = result ? [
-    [partySum === result.valid_votes, `Party votes add up to valid votes (${partySum} / ${result.valid_votes})`],
-    [result.total_votes_cast === result.valid_votes + result.rejected_votes, 'Valid + rejected equals total cast'],
-    [result.total_votes_cast <= result.accredited_voters, 'Total cast does not exceed accredited'],
-    [pu?.registered_voters == null || result.accredited_voters <= pu.registered_voters, `Accredited does not exceed registered (${pu?.registered_voters ?? 'not set'})`],
+    [partySum === result.valid_votes ? 'ok' : 'bad', `Party votes add up to valid votes (${partySum} / ${result.valid_votes})`],
+    [result.total_votes_cast === result.valid_votes + result.rejected_votes ? 'ok' : 'bad', 'Valid + rejected equals total cast'],
+    // Over-voting and over-accreditation are recorded and flagged for review, never blocked — so on
+    // this screen they are advisories to the officer, not failures that stop a verification.
+    [result.total_votes_cast <= result.accredited_voters ? 'ok' : 'warn',
+      result.total_votes_cast <= result.accredited_voters
+        ? 'Total cast is within accredited voters'
+        : `Over-voting: total cast is ${result.total_votes_cast - result.accredited_voters} above accredited. Recorded and flagged — not blocked`],
+    [pu?.registered_voters == null || result.accredited_voters <= pu.registered_voters ? 'ok' : 'warn',
+      pu?.registered_voters == null
+        ? 'No registered-voter figure for this unit, so accreditation cannot be compared'
+        : result.accredited_voters <= pu.registered_voters
+          ? `Accredited is within registered voters (${pu.registered_voters})`
+          : `Over-accreditation: ${result.accredited_voters - pu.registered_voters} above the register (${pu.registered_voters}). Recorded and flagged — not blocked`],
   ] : []
   const locked = election?.is_locked
 
@@ -112,7 +122,11 @@ export default function Verify() {
               </tbody>
             </table>
             <ul className="mt-5 space-y-1 text-sm">
-              {checks.map(([ok, text]) => <li key={text} className={ok ? 'text-ng-dark' : 'font-semibold text-red-700'}>{ok ? '✓' : '✗'} {text}</li>)}
+              {checks.map(([tone, text]) => (
+                <li key={text} className={tone === 'ok' ? 'text-ng-dark' : tone === 'warn' ? 'text-amber-900' : 'font-semibold text-red-700'}>
+                  {tone === 'ok' ? '✓' : tone === 'warn' ? '⚠' : '✗'} {text}
+                </li>
+              ))}
             </ul>
             <p className="mt-3 text-xs text-slate-500">Last updated {new Date(result.updated_at).toLocaleString()}</p>
             {result.status === 'flagged' && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{st.label}: {result.flag_reason}</p>}

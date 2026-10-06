@@ -13,12 +13,11 @@ const STEPS = [
   },
   {
     n: 2,
-    title: 'The arithmetic is checked twice',
-    body: 'The form refuses figures that cannot be true, and the database repeats the same checks, so a bad entry cannot slip in through another route.',
+    title: 'The arithmetic is checked, and oddities are flagged',
+    body: 'The form refuses figures that cannot be true, and the database repeats the same checks, so a bad entry cannot slip in through another route. But a sheet that itself looks odd is a different matter: those figures are recorded as read, marked red and counted, because a real over-vote must never be quietly dropped.',
     points: [
-      'Accredited voters cannot exceed registered voters',
-      'Total votes cannot exceed accredited voters',
-      'Party votes must add up to valid votes',
+      'Party votes must add up to valid votes, and total cast is always valid plus rejected',
+      'Accredited above registered, or total cast above accredited, is recorded and flagged red — never blocked',
     ],
   },
   {
@@ -33,7 +32,7 @@ const STEPS = [
   {
     n: 4,
     title: 'Totals roll up and the public can look',
-    body: 'Verified and reported figures are added up by ward, LGA, state and nationally. Anyone can open a state, then an LGA, a ward and a polling unit, with no login. Flagged results are left out of every total.',
+    body: 'Verified and reported figures are added up by ward, LGA, state and nationally. Anyone can open a state, then an LGA, a ward and a polling unit, with no login. A result an officer has raised an issue with is left out of every total — but an over-voted result is not: it is a real figure, so it stays in and is marked red.',
     points: [
       'A switch shows either all reported results or verified results only',
       'The page refreshes itself every 20 seconds while it is open',

@@ -171,6 +171,8 @@ begin
   if not pu_in_election_scope(pu, p_election_id) then
     raise exception 'This election does not cover your polling unit' using errcode = 'P0001';
   end if;
+  -- Superseded by 07_checks_relaxed.sql: over-accreditation is now recorded and flagged rather than
+  -- blocked, and that file replaces this whole function. Kept as applied history.
   select registered_voters into reg from polling_units where id = pu;
   if reg is not null and p_accredited > reg then
     raise exception 'Accredited voters cannot exceed registered voters' using errcode = 'P0001';
