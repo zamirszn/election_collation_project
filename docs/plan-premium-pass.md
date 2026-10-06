@@ -65,25 +65,47 @@ the call sites bypass them.* The highest-leverage work is wiring call sites back
 
 ---
 
-## Part 0 — Demo elections for Abia and Benue
+## Part 0 — Demo elections for Abia and Benue — **DONE** (2026-10-06)
 
-Ships first, because every judgement about the results pages has to be made against more than one
+Shipped first, because every judgement about the results pages has to be made against more than one
 state — and against a state whose register is missing.
 
-### How the Bayelsa demo was actually built
+### How the demos were built
 
-Not through the admin UI. Two committed, idempotent SQL seeds applied by an **untracked** runner:
+Not through the admin UI. Four committed, idempotent SQL seeds applied by an **untracked** runner:
 
 | Piece | Path | Notes |
 |---|---|---|
-| Election + scope | `supabase/seed_demo_scope.sql` | Inserts the election and one `election_areas` row at `level='state'` |
-| Results | `supabase/seed_demo_results.sql` | 281 lines; deterministic via `pg_temp.demo_rnd(seed)` over `md5()` |
+| Bayelsa election + scope | `supabase/seed_demo_scope.sql` | One `election_areas` row at `level='state'` |
+| Bayelsa results | `supabase/seed_demo_results.sql` | 281 lines; per-unit loop; deterministic via `pg_temp.demo_rnd(seed)` over `md5()` |
+| Abia + Benue election + scope | `supabase/seed_demo_scope_abia_benue.sql` | Same shape, same date |
+| Abia + Benue results | `supabase/seed_demo_results_abia_benue.sql` | **Set-based**, not a loop — see below |
 | Runner | `/tmp/m1-apply/apply.mjs` | **Not in the repo** — a direct `pg.Client` with the pinned Supabase CA |
+
+**The two results seeds are deliberately separate.** Bayelsa keeps the original loop, which is fine at
+2,244 units and is the fixture screenshots already compare against; the new file covers only Abia and
+Benue and never reads or writes Bayelsa. Two files cannot disagree about one election, which is what a
+single generalised seed would have risked.
 
 Live state, verified by direct query:
 
-- **One election exists** — id `6`, `Demo Governorship — Bayelsa`, `governorship`, `2027-02-06`,
-  `is_locked = false`, 2,087 result rows, 1 scope row.
+| id | name | type | locked | results | reported | verified |
+|---|---|---|---|---|---|---|
+| 6 | `Bayelsa` | governorship | **yes** | 2,087 | 2,084 | 1,320 |
+| 7 | `Benue` | senatorial | no | 4,718 | 4,715 | 3,013 |
+| 8 | `Abia` | governorship | no | 3,765 | 3,762 | 2,359 |
+
+The three were created as `Demo Governorship — <State>`, but the owner renamed them in the console to
+plain state names on 2026-10-06 (audit_log 189832–189836), set Benue's type to `senatorial`, and locked
+Bayelsa. **Two consequences worth knowing:**
+
+- The seeds no longer key on the election *name* — the new file resolves each election through its
+  `state`-level `election_areas` row, so a rename in the console cannot silently point it at the wrong
+  election or make it seed nothing.
+- Because the `Demo …` prefix is gone, the fabricated figures are no longer self-labelling in the UI.
+  The date (`2027-02-06`, in the future) is now the only in-app signal that these are not real returns.
+  Dated future elections cannot be read as the 2023 governorship, but if these ever face the public,
+  the names should carry a demo marker again.
 - 15 parties (`supabase/seed_parties.sql`): `A AA ADC ADP APM APGA APC NRM PRP LP NNPP PDP SDP YPP ZLP`.
 
 ### The three states, measured
@@ -110,7 +132,7 @@ Run unchanged for Abia and Benue, all 9,164 units get `reg = 500` and an accredi
 190 and 290 — a visibly uniform field, and worse, one that *implies a register those states do not
 have*, which is the exact claim the rest of this plan goes to some trouble to avoid.
 
-**Three changes, in a generalised `supabase/seed_demo_results_state.sql`:**
+**Three changes, in a new `supabase/seed_demo_results_abia_benue.sql`:**
 
 1. **Draw accreditation directly when the register is absent, and never invent one.**
    ```sql
@@ -135,28 +157,58 @@ have*, which is the exact claim the rest of this plan goes to some trouble to av
    `total_votes_cast - accredited_voters`, which needs no register), because it is the other
    red-flag branch and must be exercised here too.
 
-3. **Leave the Bayelsa branch byte-for-byte identical**, so re-running reproduces the existing
-   fixture exactly and screenshots stay comparable.
+3. **Do not touch Bayelsa at all.** The plan originally proposed one generalised seed carrying a
+   Bayelsa branch "byte-for-byte identical" to the old one. That was dropped: a second copy of
+   Bayelsa's arithmetic is a second thing to keep in step, and re-running the new file would have
+   rewritten a fixture the owner had since locked. Bayelsa keeps `seed_demo_results.sql`, and the new
+   file's `delete` is scoped to Abia and Benue only.
 
-### Shape to match
+### Shape, as built
 
-- **Names** `Demo Governorship — Abia` and `Demo Governorship — Benue`; `election_type = 'governorship'`.
+- **Names** `Abia` and `Benue` — created as `Demo Governorship — …`, renamed in the console by the
+  owner (see the table above). The seed resolves them through `election_areas` rather than by name.
 - **Date** `2027-02-06`, the same as Bayelsa — not a copy-paste slip: Nigeria holds governorship
-  elections on one day, so three states sharing a date is the honest shape. Still in the future, so
-  nothing can be mistaken for a real return.
-- **Scope** one `election_areas` row at `level='state'`, exactly as `seed_demo_scope.sql:29-34`.
-- **Planted cases** `silent` / `over_vote` / `flagged` / `submitted`, spread so every LGA is reachable
-  and each case is findable. Codes must be **read from the loaded register**, not guessed —
-  `01-01-01-001` and `07-01-01-001` are confirmed first codes, and the seed selects the rest per LGA.
-- **Idempotent** — `delete from results where election_id = ...` then regenerate, as the current file does.
+  elections on one day, so states sharing a date is the honest shape. Still in the future, so nothing
+  can be mistaken for a real return. Benue's type is `senatorial` as the owner set it.
+- **Scope** one `election_areas` row at `level='state'`, checked by the seed's guard: each election
+  must have exactly one scope row and it must point at the state the election is named after.
+- **Planted cases** `silent` / `over_vote` / `flagged` / `submitted`, 11 per state, one per LGA so
+  every case is reachable from a different part of the state. Codes were **read from the loaded
+  register**, not guessed.
+- **Idempotent** — `delete from results where election_id in (…)` then regenerate. Verified: re-running
+  reproduces the same figures exactly.
+- **Verified after the run:** zero rows failing `total = valid + rejected`; party votes summing to
+  valid votes on every result; `registered_voters` still null for all 9,164 units; `over_accredited_pus`
+  `0` for both states; and Bayelsa unchanged at 2,244 / 2,084 / 1,320.
 
-### Cost, and how it is run
+### Cost, and how it is run — and why the plan was wrong about it
 
-~93% of 4,062 and 5,102 units gives roughly **3,780 + 4,745 ≈ 8,525 results**, each with 15
-`party_votes` rows — about **128,000 rows**, against Bayelsa's ~31,000. Therefore:
+The plan estimated ~8,525 results and ~128,000 rows and concluded **"one election per transaction"**,
+because a statement timeout partway through would roll back a long run for nothing. Measured, that
+fear was misplaced — but for a reason the plan did not anticipate.
 
-- **One election per transaction.** Never both in one `apply.mjs` call; a statement timeout partway
-  through would roll back a long run for nothing.
+The first version of the new file was a per-unit PL/pgSQL loop, copied from Bayelsa's shape. It did not
+finish. At 9,164 units × ~20 statements it ran past the pooler's **two-minute `statement_timeout`** and
+was killed twice. Worse, it had to hold `alter table results disable trigger audit_results`, which takes
+an **ACCESS EXCLUSIVE lock on `results`** — so for the whole run, every public read of the results pages
+would have blocked behind it.
+
+The file was rewritten as a handful of set operations over both elections at once — the accreditation
+draw, the party split, and the largest-remainder allocation are each a single statement using window
+functions. Same output, and the timings are now:
+
+| Section | Time |
+|---|---|
+| Guards | 0.2 s |
+| Figures for both elections | 0.5 s |
+| Results insert | 0.8 s |
+| Party allocation | 6.3 s |
+| Status updates | 1.7 s |
+| **Total, both elections, one transaction** | **~19 s** |
+
+So both elections go in **one** `apply.mjs` call, not one per transaction. The exclusive lock is held
+for seconds rather than minutes.
+
 - Apply with the existing runner and pinned CA, `PGPASSWORD_` from the environment only. **The
   password is never written to a file in the repo and never committed.**
 - Commit the **SQL** — that is what a reader of the repo needs — and note in its header that the
@@ -164,8 +216,8 @@ have*, which is the exact claim the rest of this plan goes to some trouble to av
 
 ### Why this is worth doing first
 
-It is the first time the missing-register path is exercised at volume, on 9,164 units rather than the
-handful a manual test produces. Turnout tiles, the `*_figures` roll-ups, `AreaCharts` and the ward
+This was the first time the missing-register path is exercised at volume, on 9,164 units rather than
+the handful a manual test produces. Turnout tiles, the `*_figures` roll-ups, `AreaCharts` and the ward
 grid all take their "not available" branch here or nowhere.
 
 ---
