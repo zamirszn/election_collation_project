@@ -1,5 +1,7 @@
 # Election Result Collation Platform: PRD
 
+> **Superseded.** This is the original v1.0 (web only). The current source of truth is the v2.0 PRD at [`/README.md`](../README.md), which adds the monorepo, the mobile app and by-election scope. Kept here for history.
+
 **Version:** 1.0 | **Target:** MVP in 3–5 days | **Hosting:** Netlify | **Backend:** Supabase
 
 ---

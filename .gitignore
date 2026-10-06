@@ -1,4 +1,24 @@
+# JS
 node_modules
 dist
 .env
+.env.*
+!.env.example
+
+# OS
 .DS_Store
+
+# Archives
+*.rar
+
+# Supabase CLI link state (project ref + pooler URL)
+supabase/.temp/
+
+# Flutter / Android (apps/mobile)
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/.packages
+**/*.keystore
+**/key.properties
