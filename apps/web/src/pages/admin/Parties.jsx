@@ -73,7 +73,7 @@ export default function Parties() {
             </label>
             <span className="flex items-center gap-2 text-sm text-slate-600"><Badge p={{ ...form, acronym: form.acronym || '?' }} />Preview{form.logo_url && <button type="button" className="underline" onClick={() => setForm((f) => ({ ...f, logo_url: '' }))}>Remove logo</button>}</span>
           </div>
-          <p className="text-xs text-slate-500">Only upload logos you have permission to use.</p>
+          <p className="text-xs text-slate-500">PNG, JPEG or WebP, up to 512 KB.</p>
           <div className="flex gap-2"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn-ghost" onClick={() => setForm(null)}>Cancel</button></div>
         </form>
       )}
