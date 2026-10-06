@@ -1,64 +1,51 @@
--- Demo results fixture for the LIVE demo project.
+-- Demo results for the single Bayelsa demo election.
 --
--- Gives the three demo elections from seed_demo_scope.sql real-looking figures, so the admin
--- situation room, the ward grid and the charts have something to render while they are built.
---
--- Run seed_demo_scope.sql first — that is what creates the three elections this fills in:
+-- Run supabase/seed_demo_scope.sql first — that creates the election this fills in:
 --   node /tmp/m1-apply/apply.mjs supabase/seed_demo_scope.sql supabase/seed_demo_results.sql
 --
 -- Requires 06_election_scope.sql, 07_checks_relaxed.sql and 08_situation_room_views.sql.
 --
--- Idempotent: it deletes its own elections' results and regenerates them. Every figure is derived
--- from md5() of a fixed string, so re-running produces exactly the same numbers.
+-- Idempotent: it deletes this election's results and regenerates them. Every figure is derived from
+-- md5() of a fixed string, so re-running produces exactly the same numbers and a screenshot stays
+-- comparable to the next one.
 --
--- THIS IS TEST DATA, and the situations it plants are deliberate, so that each branch of the
--- situation room can be looked at rather than argued about:
+-- **The geography is real; the votes are not.** The polling units, their codes and their wards all
+-- come from INEC via data/fetch-register.mjs. Nothing in this file is a real return, the election is
+-- named "Demo ...", and its date is in the future so it cannot be read as the 2023 governorship.
 --
---   * a unit that has not reported at all      -> "Awaiting result" with its register, never zeros
---   * a unit left merely `submitted`           -> reported and verified counts differ at every level
---   * an officer-flagged unit per LGA          -> excluded from the totals, and said so
---   * an over-voted unit                       -> recorded, kept IN the totals, flagged red
---   * an over-accredited unit                  -> recorded, kept IN the totals, flagged red
---   * three extra parties                      -> enough columns for the grid to need frozen columns
+-- The situations it plants are deliberate, so that each branch of the situation room can be looked
+-- at rather than argued about:
 --
--- To remove all of it:
---   delete from results where election_id in
---     (select id from elections where name in
---        ('Demo General Election', 'Alpha LGA By-Election', 'Bravo Ward 2 Re-run'));
---   delete from parties where acronym in ('NNPP','ADC','SDP');
+--   * units that did not report at all      -> "Awaiting result" with their register, never zeros
+--   * units left merely `submitted`         -> reported and verified counts differ at every level
+--   * officer-flagged units, one per LGA    -> excluded from the totals, and said so
+--   * over-voted units                      -> recorded, kept IN the totals, flagged red
+--   * an over-accredited unit               -> recorded, kept IN the totals, flagged red
+--   * fifteen parties                       -> enough columns for the grid to need frozen columns
+--
+-- To remove it without removing the geography: supabase/seed_demo_teardown.sql, or
+--   delete from elections where name = 'Demo Governorship — Bayelsa';
 
--- ============ 0. Guard: the elections must exist ============
+-- ============ 0. Guards ============
 do $$
+declare n_pus int;
 begin
-  if not exists (select 1 from elections where name = 'Demo General Election') then
-    raise exception 'Run supabase/seed_demo_scope.sql first: it creates the three demo elections';
+  if not exists (select 1 from elections where name = 'Demo Governorship — Bayelsa') then
+    raise exception 'Run supabase/seed_demo_scope.sql first: it creates the demo election';
   end if;
-  if (select count(*) from parties) = 0 then
-    raise exception 'No parties exist — the parties section of seed_demo_scope.sql must run first';
+  select count(*) into n_pus from polling_units;
+  if n_pus < 2000 then
+    raise exception 'Only % polling units exist. Load the Bayelsa register first: '
+                    'node data/fetch-register.mjs BAYELSA, then import_polling_units.', n_pus;
+  end if;
+  if (select count(*) from parties) < 15 then
+    raise exception 'Only % parties exist. Run supabase/seed_parties.sql first.', (select count(*) from parties);
   end if;
 end $$;
 
--- ============ 1. Parties ============
--- The demo project shipped with three. A governorship ballot carries more, and the ward grid's
--- frozen first columns only earn their keep once there are enough party columns to scroll past.
-insert into parties (acronym, name, color) values
-  ('NNPP', 'New Nigeria Peoples Party',   '#7c3aed'),
-  ('ADC',  'African Democratic Congress', '#ea580c'),
-  ('SDP',  'Social Democratic Party',     '#0891b2')
-on conflict (acronym) do nothing;
-
--- Dates and types, so the election list and the agent's home read like a real calendar.
-update elections set election_type = 'governorship',   election_date = date '2027-02-06'
-  where name = 'Demo General Election';
-update elections set election_type = 'state assembly', election_date = date '2027-03-13'
-  where name = 'Alpha LGA By-Election';
-update elections set election_type = 'state assembly', election_date = date '2027-03-27'
-  where name = 'Bravo Ward 2 Re-run';
-
--- ============ 2. Deterministic pseudo-randomness ============
--- Seeded by (election, polling unit, purpose), so the fixture is reproducible: two runs of this file
--- produce byte-identical figures, which is what makes a screenshot comparable to the next one.
--- md5 gives 7 hex digits = exactly 28 bits, which casts to a positive int without sign trouble.
+-- ============ 1. Deterministic pseudo-randomness ============
+-- Seeded by (election, polling unit, purpose) so the fixture is reproducible. md5 gives 7 hex digits
+-- = exactly 28 bits, which casts to a positive int without sign trouble.
 create function pg_temp.demo_rnd(p_seed text) returns double precision
 language sql immutable as $$
   select (('x' || substr(md5(p_seed), 1, 7))::bit(28)::int % 10000)::double precision / 10000.0
@@ -71,12 +58,40 @@ create temp table if not exists _demo_alloc (
   frac     double precision
 ) on commit drop;
 
+-- ============ 2. Where the planted situations live ============
+-- Real Bayelsa codes, chosen so that each of the eight LGAs can be reached and the case found
+-- without hunting. Kept in one place so they are easy to change.
+create temp table if not exists _demo_case (
+  pu_code text primary key,
+  kind    text not null
+) on commit drop;
+
+insert into _demo_case (pu_code, kind) values
+  -- never report: the "Awaiting result" branch, one per corner of the state
+  ('06-01-01-001', 'silent'),   -- BRASS      TOWN COMMUNITY SCHOOL BUILDING
+  ('06-05-01-001', 'silent'),   -- OGBIA      G.S.S. OGBIA TOWN
+  ('06-08-10-010', 'silent'),   -- YENAGOA    EKWERE OPEN SPACE
+  -- over-voted: more papers in the box than people accredited. Real, recordable, red, still counted.
+  ('06-02-01-010', 'over_vote'),-- EKEREMOR   LARAMA ZION TOWN SQUARE
+  ('06-07-05-003', 'over_vote'),-- S. IJAW    OROUSUODEI POLO OPEN SPACE
+  -- over-accredited: more people accredited than the register holds. Flagged, not blocked.
+  ('06-08-01-005', 'over_acc'), -- YENAGOA    GOVERNMENT HOUSE AGRIC
+  -- officer-flagged: excluded from every total until an officer clears them. The opposite of an
+  -- over-vote, and the two must never look alike on screen.
+  ('06-03-01-002', 'flagged'),  -- KOLOKUMA   YAINMOAMA MARKET SQUARE I
+  ('06-05-13-041', 'flagged'),  -- OGBIA      STATE SCHOOL, OTUOKE
+  ('06-04-02-004', 'flagged'),  -- NEMBE      OBIENE COMPOUND/HEALTH CENTRE
+  -- left merely submitted, so the reported/verified split is never uniform
+  ('06-02-11-007', 'submitted'),-- EKEREMOR   OSUMAIBIC/WAREBAKEFE
+  ('06-06-03-002', 'submitted'),-- SAGBAMA    OGBEREDAFE - TOWN HALL
+  ('06-07-01-001', 'submitted');-- S. IJAW    WENIKE COMMUNITY HALL
+
 -- ============ 3. The results ============
 do $$
 declare
   e         record;
   u         record;
-  special   boolean;
+  kind      text;
   reg       int;
   acc       int;
   castv     int;
@@ -85,12 +100,9 @@ declare
   rid       uuid;
   tot_w     double precision;
   left_over int;
+  n_reported int := 0;
 begin
-  for e in
-    select id from elections
-    where name in ('Demo General Election', 'Alpha LGA By-Election', 'Bravo Ward 2 Re-run')
-    order by id
-  loop
+  for e in select id from elections where name = 'Demo Governorship — Bayelsa' loop
     -- Regenerate from scratch, so re-running this file is a reset rather than a second layer.
     delete from results where election_id = e.id;
 
@@ -102,36 +114,36 @@ begin
       where pu_in_election_scope(p.id, e.id)
       order by p.pu_code
     loop
-      -- The units carrying a planted situation. They always report, so the branch they exist for
-      -- cannot be lost to the random gap below.
-      special := u.pu_code in ('90-01-01-002', '90-02-02-002', '90-02-02-003',
-                               '90-03-01-003', '90-03-02-002');
+      select c.kind into kind from _demo_case c where c.pu_code = u.pu_code;
 
       -- A unit with no result must render as "Awaiting result" beside its register, so a deliberate
-      -- minority are left out — three by name, plus a scattering.
-      if not special and (
-           u.pu_code in ('90-01-03-002', '90-02-01-001', '90-03-03-004')
-           or pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':reported') < 0.08) then
+      -- minority are left out — three by name, plus a scattering. Everything planted always reports,
+      -- so the branch it exists for cannot be lost to the random gap.
+      if kind = 'silent' then continue; end if;
+      if kind is null and pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':reported') < 0.07 then
         continue;
       end if;
 
-      -- Accreditation first, then how many of the accredited actually voted, then the rejected
-      -- share of those. Roughly 38-58% accredited, ~95% of them voting, 1.5-4.5% rejected — the
-      -- shape a real sheet has. Coalescing the register keeps the arithmetic off null for the
-      -- register-less units, which is not this fixture's case but is the live case for Abia.
-      reg   := coalesce(u.registered_voters, 620);
+      -- Accreditation first, then how many of the accredited actually voted, then the rejected share
+      -- of those. Roughly 38-58% accredited, ~95% of them voting, 1.5-4.5% rejected — the shape a
+      -- real sheet has.
+      --
+      -- The register is coalesced only because it may not have been loaded yet (the Bayelsa
+      -- registered-voter figures come from a separate INEC source). It is NOT a stand-in for real
+      -- data: when the register is absent, turnout is not computable and the app hides it rather
+      -- than showing the 0% this would otherwise imply. The fallback exists so the demo still
+      -- renders its charts before that load, and is deliberately obvious.
+      reg   := coalesce(u.registered_voters, 500);
       acc   := round(reg * (0.38 + 0.20 * pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':acc')));
       castv := round(acc * (0.93 + 0.06 * pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':cast')));
       rej   := round(castv * (0.015 + 0.030 * pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':rej')));
 
-      if u.pu_code = '90-02-02-002' then
-        -- Over-voted: more ballot papers in the box than people accredited. Real, recordable and
-        -- flagged red — this is the case 07_checks_relaxed.sql exists for. It stays in the totals.
+      if kind = 'over_vote' then
+        -- ~74% turnout against ~62% accredited: the gap between the two bars is the over-vote.
         acc := round(reg * 0.62);
         castv := round(reg * 0.74);
         rej := round(castv * 0.02);
-      elsif u.pu_code = '90-03-01-003' then
-        -- Over-accredited: more people accredited than the register holds. Also flagged, not blocked.
+      elsif kind = 'over_acc' then
         acc := reg + 37;
         castv := round(reg * 0.55);
         rej := round(castv * 0.03);
@@ -140,23 +152,36 @@ begin
       val := castv - rej;
 
       -- ---- how the valid votes split between the parties ----
-      -- National-ish baselines, pushed around by each LGA's own lean, then jittered per unit, so the
-      -- map has regional character instead of the same ranking everywhere.
+      -- Bayelsa's own shape: PDP leads, APC second, LP third, the rest minor — then each LGA pulls
+      -- the ranking its own way, so the comparison charts have regional character instead of the
+      -- same order everywhere.
       delete from _demo_alloc;
       insert into _demo_alloc (party_id, weight)
       select pa.id,
-             (case pa.acronym when 'APC'  then 0.30 when 'PDP' then 0.28 when 'LP' then 0.24
-                              when 'NNPP' then 0.09 when 'ADC' then 0.06 else 0.03 end)
+             (case pa.acronym when 'PDP'  then 0.40 when 'APC'  then 0.24 when 'LP'   then 0.14
+                              when 'NNPP' then 0.05 when 'APGA' then 0.04 when 'ADC'  then 0.03
+                              when 'SDP'  then 0.02 when 'ADP'  then 0.02 when 'YPP'  then 0.02
+                              else 0.01 end)
            * (case u.lga_name
-                when 'Alpha LGA' then
-                  case pa.acronym when 'APC' then 1.55 when 'PDP' then 0.85 when 'LP' then 0.75
-                                  when 'NNPP' then 0.90 when 'ADC' then 0.90 else 0.90 end
-                when 'Bravo LGA' then
-                  case pa.acronym when 'APC' then 0.80 when 'PDP' then 1.60 when 'LP' then 0.80
-                                  when 'NNPP' then 1.00 when 'ADC' then 0.90 else 1.00 end
-                else
-                  case pa.acronym when 'APC' then 0.70 when 'PDP' then 0.75 when 'LP' then 1.85
-                                  when 'NNPP' then 1.20 when 'ADC' then 1.20 else 1.10 end
+                -- the governor's own ground: PDP dominant
+                when 'KOLOKUMA/OPOKUMA' then case pa.acronym when 'PDP' then 1.9 when 'APC' then 0.5
+                                             when 'LP' then 0.6 else 0.7 end
+                when 'EKEREMOR'         then case pa.acronym when 'PDP' then 1.7 when 'APC' then 0.6
+                                             when 'LP' then 0.7 else 0.8 end
+                when 'SAGBAMA'          then case pa.acronym when 'PDP' then 1.8 when 'APC' then 0.5
+                                             when 'LP' then 0.7 else 0.8 end
+                when 'SOUTHERN IJAW'    then case pa.acronym when 'PDP' then 1.6 when 'APC' then 0.7
+                                             when 'LP' then 0.8 else 0.9 end
+                when 'BRASS'            then case pa.acronym when 'PDP' then 1.4 when 'APC' then 0.8
+                                             when 'LP' then 0.9 else 1.0 end
+                when 'OGBIA'            then case pa.acronym when 'PDP' then 1.3 when 'APC' then 0.9
+                                             when 'LP' then 1.0 else 1.0 end
+                -- the two the APC and LP actually contest
+                when 'NEMBE'            then case pa.acronym when 'PDP' then 0.8 when 'APC' then 1.7
+                                             when 'LP' then 1.0 else 1.0 end
+                when 'YENAGOA'          then case pa.acronym when 'PDP' then 0.9 when 'APC' then 1.4
+                                             when 'LP' then 1.6 else 1.1 end
+                else 1.0
               end)
            * (0.72 + 0.56 * pg_temp.demo_rnd(e.id || ':' || u.pu_code || ':' || pa.acronym))
       from parties pa;
@@ -182,6 +207,7 @@ begin
                            rejected_votes, total_votes_cast)
       values (e.id, u.id, acc, val, rej, val + rej)
       returning id into rid;
+      n_reported := n_reported + 1;
 
       -- Zero-vote parties are written too: a real sheet has a column for every party, and a blank
       -- cell in the grid would read as "not entered" rather than "nobody voted for them here".
@@ -199,20 +225,27 @@ begin
     update results r set status = 'verified'
     from polling_units p
     where p.id = r.polling_unit_id and r.election_id = e.id
-      and pg_temp.demo_rnd(e.id || ':' || p.pu_code || ':verified') < 0.60;
+      and pg_temp.demo_rnd(e.id || ':' || p.pu_code || ':verified') < 0.62;
 
-    -- Officer-flagged units, one per LGA. Excluded from every total until an officer clears them —
-    -- which is the opposite of an over-vote, and the two must never look alike on screen.
+    -- The named cases that must not be swallowed by the random draw above.
+    update results r set status = 'submitted'
+    from polling_units p, _demo_case c
+    where p.id = r.polling_unit_id and r.election_id = e.id
+      and c.pu_code = p.pu_code and c.kind = 'submitted';
+
+    -- Officer-flagged units are excluded from every total until an officer clears them.
     update results r set
       status = 'flagged',
       flag_type = 'issue',
       flag_reason = case p.pu_code
-        when '90-01-01-002' then 'Accredited figure does not match the register sheet'
-        when '90-02-02-003' then 'Result sheet photograph is illegible'
+        when '06-03-01-002' then 'Accredited figure does not match the register sheet'
+        when '06-05-13-041' then 'Result sheet photograph is illegible'
         else 'Figures do not reconcile with the ward summary' end
-    from polling_units p
+    from polling_units p, _demo_case c
     where p.id = r.polling_unit_id and r.election_id = e.id
-      and p.pu_code in ('90-01-01-002', '90-02-02-003', '90-03-02-002');
+      and c.pu_code = p.pu_code and c.kind = 'flagged';
+
+    raise notice 'Seeded % results for election %', n_reported, e.id;
   end loop;
 end $$;
 
@@ -223,7 +256,18 @@ select name, election_type, election_date,
        registered_voters, accredited_voters, valid_votes, rejected_votes, total_votes_cast,
        over_voting_pus, over_voting_votes, over_accredited_pus
 from election_figures
-where election_id in (select id from elections
-                      where name in ('Demo General Election', 'Alpha LGA By-Election',
-                                     'Bravo Ward 2 Re-run'))
-order by election_id;
+where election_id = (select id from elections where name = 'Demo Governorship — Bayelsa');
+
+-- The planted cases, so the run says out loud where each one landed.
+select c.kind, p.pu_code, p.name, w.name as ward, l.name as lga, r.status,
+       r.accredited_voters, p.registered_voters, r.total_votes_cast,
+       r.accredited_voters - p.registered_voters as accredited_over_register,
+       r.total_votes_cast - r.accredited_voters as over_voting,
+       r.flag_reason
+from _demo_case c
+join polling_units p on p.pu_code = c.pu_code
+join wards w on w.id = p.ward_id
+join lgas  l on l.id = w.lga_id
+left join results r on r.polling_unit_id = p.id
+  and r.election_id = (select id from elections where name = 'Demo Governorship — Bayelsa')
+order by c.kind, p.pu_code;

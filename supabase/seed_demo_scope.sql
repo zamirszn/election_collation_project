@@ -1,51 +1,43 @@
--- M1 acceptance fixture for the LIVE demo project only.
+-- The one demo election, on the real Bayelsa register.
 --
--- The live project already holds the "Demo State" geography (3 LGAs × 3 wards × 4 polling
--- units = 36 PUs) imported through the admin console. That data is what this seeds against.
--- A fresh project gets its geography from supabase/seed.sql instead — do not mix the two.
+-- Replaces the old three-election fixture (Demo General Election, Alpha LGA By-Election, Bravo Ward
+-- 2 Re-run), which sat on an invented "Demo State". supabase/seed_demo_teardown.sql removes that
+-- fixture; this creates its single replacement.
 --
--- Run after 06_election_scope.sql. Idempotent: safe to re-run.
+-- Run after, in this order:
+--   1. supabase/seed_parties.sql              -- the fifteen real parties
+--   2. data/fetch-register.mjs BAYELSA        -- writes the CSV (outside the repo)
+--      ...loaded through import_polling_units, which creates the 8 LGAs / 105 wards / 2,244 units
+--   3. this file
+--   4. supabase/seed_demo_results.sql         -- gives it figures
+--
+-- **This is test data.** The election is named "Demo ..." on purpose, and its date is in the future
+-- rather than 2023-11-11, so that nothing here can be mistaken for the actual Bayelsa governorship
+-- return. The geography under it is real — the codes, wards and polling unit names all come from
+-- INEC — but the votes are invented by supabase/seed_demo_results.sql.
+--
+-- Idempotent: safe to re-run.
 
--- A few parties, so the public screens have something to render.
-insert into parties (acronym, name, color) values
-  ('APC', 'All Progressives Congress', '#1d4ed8'),
-  ('PDP', 'Peoples Democratic Party',  '#15803d'),
-  ('LP',  'Labour Party',              '#dc2626')
-on conflict (acronym) do nothing;
-
--- Three elections that exercise each granularity, including no scope at all (R6).
+-- The election. `election_date` is deliberately not the real 2023 date; see the note above.
 insert into elections (name, election_type, election_date)
-select 'Demo General Election', 'governorship', current_date
-where not exists (select 1 from elections where name = 'Demo General Election');
+select 'Demo Governorship — Bayelsa', 'governorship', date '2027-02-06'
+where not exists (select 1 from elections where name = 'Demo Governorship — Bayelsa');
 
-insert into elections (name, election_type, election_date)
-select 'Alpha LGA By-Election', 'state assembly', current_date
-where not exists (select 1 from elections where name = 'Alpha LGA By-Election');
-
-insert into elections (name, election_type, election_date)
-select 'Bravo Ward 2 Re-run', 'state assembly', current_date
-where not exists (select 1 from elections where name = 'Bravo Ward 2 Re-run');
-
--- Scopes: 36 PUs (no rows) vs 12 PUs (one LGA) vs 4 PUs (one ward).
+-- Scoped to the whole state, explicitly, rather than relying on "no scope rows means everything".
+-- Both give the same polling units here, but an explicit scope is what the situation room has to
+-- read correctly, and it is the case the app's own scope picker produces when an admin picks a state.
 insert into election_areas (election_id, level, area_id)
-select e.id, 'lga', l.id
+select e.id, 'state', s.id
 from elections e
-join lgas l on l.name = 'Alpha LGA'
-where e.name = 'Alpha LGA By-Election'
+join states s on s.name = 'BAYELSA'
+where e.name = 'Demo Governorship — Bayelsa'
 on conflict do nothing;
 
-insert into election_areas (election_id, level, area_id)
-select e.id, 'ward', w.id
+-- What the election covers. All 2,244 polling units across the 8 LGAs should be in scope.
+select e.name, e.election_type, e.election_date,
+       (select count(*) from polling_units p where pu_in_election_scope(p.id, e.id)) as polling_units_in_scope,
+       (select count(*) from lgas where state_id = (select id from states where name = 'BAYELSA')) as lgas,
+       (select count(*) from wards w join lgas l on l.id = w.lga_id
+         where l.state_id = (select id from states where name = 'BAYELSA')) as wards
 from elections e
-join wards w on w.name = 'Bravo Ward 2'
-where e.name = 'Bravo Ward 2 Re-run'
-on conflict do nothing;
-
--- Expected after running (R1/R2/R6):
---   Demo General Election   total_pus = 36
---   Alpha LGA By-Election   total_pus = 12
---   Bravo Ward 2 Re-run     total_pus = 4
-select e.name, p.total_pus, p.reported_pus, p.verified_pus
-from elections e join reporting_progress p on p.election_id = e.id
-where e.name in ('Demo General Election', 'Alpha LGA By-Election', 'Bravo Ward 2 Re-run')
-order by p.total_pus desc;
+where e.name = 'Demo Governorship — Bayelsa';

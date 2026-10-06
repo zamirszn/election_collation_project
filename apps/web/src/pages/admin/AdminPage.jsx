@@ -2,8 +2,9 @@ import { NavLink } from 'react-router-dom'
 import Layout from '../../components/Layout'
 
 const LINKS = [
-  ['/admin', 'Overview', true], ['/admin/results', 'Results'], ['/admin/elections', 'Elections'],
-  ['/admin/parties', 'Parties'], ['/admin/polling-units', 'Polling units'], ['/admin/users', 'Users'],
+  ['/admin', 'Overview', true], ['/admin/results', 'Results'], ['/admin/import', 'Import results'],
+  ['/admin/elections', 'Elections'], ['/admin/parties', 'Parties'],
+  ['/admin/polling-units', 'Polling units'], ['/admin/users', 'Users'],
   ['/admin/audit', 'Audit log'], ['/admin/export', 'Export'],
 ]
 
