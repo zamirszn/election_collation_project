@@ -31,6 +31,35 @@ fetches the hierarchy **once**; the CSV is what gets committed to a load. This i
 and it is what open question **Q6** (may register files be committed?) is about — hence the CSV
 lands outside the repo by default.
 
+### Which state's hierarchy is read, and why the lookup is by id
+
+Every election for a state carries the same polling-unit list, so the state's most recent
+governorship is used — it is the one whose delimitation is current and it covers the whole state.
+
+The state is resolved through **`/states` to a `state_id`, then `/elections?state_id=N`**. It used to
+fetch `/elections` and filter it by name, which is wrong: that endpoint returns at most 400 rows,
+carries no pagination cursor, and ignores `page`/`per_page`/`limit`. Any state whose elections fall
+past the cap is simply absent from the response, so the failure reads as *"no such state — check the
+spelling"*, which sends you to check the wrong thing. **Abia** is such a state; Bayelsa happened to
+sit inside the first 400, so the bug went unnoticed until Abia was fetched.
+
+### What is loaded
+
+| State | LGAs | Wards | Polling units | Register |
+|---|---|---|---|---|
+| Bayelsa | 8 | 105 | 2,244 | per unit, from the PVC-collection PDF |
+| Abia | 17 | 184 | 4,062 | **none published** |
+| Benue | 23 | 276 | 5,102 | **none published** |
+| | **48** | **565** | **11,408** | 2,244 of 11,408 |
+
+Abia's and Benue's `registered_voters` is `null` throughout — the API carries no figure and no
+per-unit source exists for those two states. That is a data limitation, not a bug to fix, and the
+consequences are handled rather than defaulted: turnout is hidden for those units instead of
+computed as 0%, the grid's register column says "not available", and an unreported unit still shows
+its code and name. The over-accreditation check is null-safe, so **none of the 9,164 units flags** —
+verified after loading, and the reason `accredited > registered` must never be written as a bare
+comparison.
+
 ### The two conversions that would silently corrupt the data
 
 - **Separators.** The API returns `06/05/13/043` with slashes; the schema and the ward workbooks use
