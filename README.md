@@ -1,263 +1,251 @@
-# 🗳️ Election Result Collation Platform
+# Election Collation Platform (Monorepo): PRD
 
-A mobile-first web app for collating election results from polling units in real time. Polling unit agents log in, enter party votes, and upload a photo of the signed result sheet (EC8A). Results roll up live from Polling Unit → Ward → LGA → State and appear on a public dashboard.
+**Version:** 2.0 | **Status:** Draft | **Repo type:** Monorepo (web + mobile + Supabase)
 
-> **Disclaimer:** This is an **unofficial** party/observer result tracking tool. It is not affiliated with INEC. Only INEC's official collation process and the IReV portal are legally authoritative.
+> This document supersedes the original `PRD.md` (v1.0, web only). v1.0 listed native mobile apps as a non-goal; that is now in scope as a WebView shell around the web app. Sections about agent, officer, public and admin behaviour in v1.0 still hold unless changed below.
 
-## 🧭 Build Progress
+> **Positioning:** This is an unofficial party/observer result tracking tool. Only INEC's official collation and the IReV portal are legally authoritative. Every public page and the mobile app's store listing carry that notice.
 
-| # | Feature | Status |
-|---|---|---|
-| 1 | **Foundation:** Supabase schema, RLS, audit trail, roll-up views, storage policies, auth, role-based routing, public shell with reporting progress | ✅ Done |
-| 2 | **Agent portal:** result form with live validation, multi-photo upload with compression and SHA-256 hash, offline queue, atomic submit | ✅ Done |
-| 3 | **Officer verification:** PU list with live status, figures beside the zoomable EC8A, verify / flag / request correction | ✅ Done |
-| 4 | **Public dashboard:** party totals, charts, drill-down State → LGA → Ward → PU, progress at every level, live refresh | ✅ Done |
-| 5 | **Admin console:** elections, parties, CSV import for polling units and agents, users, audit viewer, results export, lock switch | ✅ Done |
-| H | **Homepage:** landing page at `/` with live track count, Nigerian elections guide, how it works, FAQ | ✅ Done |
-| 6 | PWA, mobile polish, load test, security review | ⏳ Next |
+---
 
-### What Feature 1 includes
-- `supabase/schema.sql`: all tables, DB-level checks (`total = valid + rejected`, `total ≤ accredited`), RLS on every table, helper functions, audit triggers on results, party votes, images, elections, parties and profiles, and the `ward_totals`, `lga_totals`, `state_totals` and `reporting_progress` views (flagged results are excluded from totals).
-- Result integrity in the database: agents can only write their own PU while the election is unlocked; any agent edit resets status to `submitted`; officers can change only `status` and `flag_reason`, never the figures.
-- Storage policies for the private `result-sheets` bucket (agents upload only into `<pu_code>/`).
-- Realtime enabled on `results` and `party_votes`.
-- App: login (phone or email), `AuthProvider`, `ProtectedRoute`, role-based portals (stubs), public page with reporting progress and the unofficial disclaimer on every page.
-- `supabase/seed.sql`: five test parties, a test election, 1 state, 1 LGA, 2 wards, 4 polling units.
+## 1. Overview
 
-### What Feature 2 includes
-- **Run `supabase/02_agent_submit.sql`** after `schema.sql` (SQL editor, once). It adds the `submit_result` function, which saves the figures and party votes in one transaction and rejects party votes that do not add up to valid votes. It also closes a gap from Feature 1: agents can no longer change party votes or images on a verified result.
-- Agent dashboard: assigned polling unit, elections with status (Not started / Submitted / Verified / Needs correction), the officer's flag reason, and a banner for anything waiting to send.
-- Result form: live checks (accredited ≤ registered, total ≤ accredited, party votes = valid votes), total cast calculated automatically, party logo or coloured badge per party, a photo is required before submitting.
-- Photos: camera or gallery, several per submission, compressed to JPEG ≤ 1 MB, SHA-256 hash of the uploaded bytes stored with each image, content-addressed paths so retries never duplicate.
-- Offline tolerance: the form is saved as a draft on the phone after every change. On submit, figures and photos go into an IndexedDB queue that retries on reconnect and every 30 seconds. Network failures retry; rejections (locked election, failed validation) stop and show the reason.
-- Confirmation screen with timestamp and reference ID (first 8 characters of the result ID).
+The platform lets polling unit agents enter results and upload the signed result sheet (EC8A), lets officers verify them, and shows live roll-ups to the public from polling unit up to state. The web app and Supabase backend exist today (Features 1 to 5 and the homepage are built). This version adds:
 
-**Test it:** log in as the test agent, open "Test Election", submit figures with a photo, then check the `results`, `party_votes`, `result_images` and `audit_log` tables. Switch the browser to offline in dev tools and submit again to see the queue.
+1. A **mobile app** (Flutter WebView shell) that loads the web app and adds native camera, permissions and connectivity handling.
+2. **By-election support**: an election has a state, the state has LGAs, then wards and polling units, and an election can cover only part of that tree.
+3. A **monorepo** so web, mobile and database changes ship together.
+4. A clear **data shape**, taken from three sample workbooks (Ekeremor, Kolokuma/Opokuma, Ogbia) supplied by Zamir. They show the structure only and are not data to load.
 
-### What Feature 3 includes
-- **Run `supabase/03_officer_review.sql`** after `02_agent_submit.sql` (once). It adds `results.flag_type`, updates the write guard, and adds the `review_result` function.
-- Officer list (`/officer`): election picker, ward picker for LGA officers and admins, search by name or PU code, status filters with counts (Not started, Submitted, Flagged, Verified), a verified-progress bar, and live updates as agents submit.
-- Verify screen (`/officer/pu/:id?e=<election>`): entered figures with party shares on one side, the EC8A photos on the other, with a full-screen zoom viewer (buttons, double-click, scroll to pan). Stacked on phones.
-- Automatic arithmetic checks shown as ✓ / ✗ next to the figures.
-- Photo integrity: each photo is downloaded through a short-lived signed URL and its SHA-256 is compared with the hash stored at upload. A mismatch is shown in red.
-- Actions: **Verify**, **Request correction** (reason required, agent sees it and can resubmit), **Flag issue** (reason required). An agent edit sends a result back to "Submitted".
-- Stale-review protection: `review_result` only applies if the result has not changed since the officer opened it, so figures can never be verified unseen.
+## 2. Goals
 
-### What Feature 4 includes
-- **Run `supabase/04_public_dashboard.sql`** after `03_officer_review.sql` (once). It adds `elections.public_pu_detail`, public read policies for published sheets, `verified_votes` on the totals views, progress views per state / LGA / ward, and a `pu_status` view.
-- Public pages, no login: `/results` (all states), `/state/:id`, `/lga/:id`, `/ward/:id`, `/pu/:id`. Breadcrumbs, shareable links (election and mode are kept in the URL).
-- Each area shows: reporting progress ("1,204 of 3,500 polling units reported (34%)"), a share-of-votes strip, a bar chart and a results table, then the areas below it with their own progress and which party has the most votes there. No page declares a winner.
-- **All reported / Verified only** switch. "All reported" includes results not yet verified and says so on the page.
-- Polling unit page: entered figures, party votes and the EC8A photos with zoom. Controlled per election by `public_pu_detail`: `verified` (default) shows only officer-verified results, `all` also shows reported ones. Change it with `update elections set public_pu_detail = 'all' where id = 1;` until the admin console arrives.
-- Live refresh: realtime events plus a 20-second timed refresh while the tab is visible.
-- Routes are code-split, so agents and officers never download the chart library.
+1. One codebase and one backend serve the website and the mobile app.
+2. Agents can submit results and sheet photos reliably from the mobile app on weak networks.
+3. An election only shows, counts and reports on the areas it actually covers.
+4. A change to the database and the screens that use it lands in a single pull request.
+5. Keep the existing integrity guarantees (RLS, audit log, image hashes, officer verification, lock switch).
+6. Anyone can follow live results on the website and in the mobile app without an account.
 
-### What Feature 5 includes
-- **Run `supabase/05_admin_console.sql`** after `04_public_dashboard.sql` (once), and **deploy the `admin-users` Edge Function** (see "Deploy the admin-users function"). The SQL adds `profiles.disabled` and `profiles.email`, the `import_polling_units` and `export_results` functions, audit-log indexes, and a public `party-logos` bucket that only admins can write to.
-- Admin console at `/admin` (admins only, one lazy-loaded chunk): Overview, Elections, Parties, Polling units, Users, Audit log, Export.
-- **Elections:** create, edit, delete (blocked by the database once results exist), the **Lock / Unlock** switch with a confirmation that says what it does, and the public polling-unit visibility setting (`verified` or `all`), which replaces the SQL command from Feature 4.
-- **Parties:** add and edit acronym, name, colour and logo (PNG/JPEG/WebP under 512 KB). A party with recorded votes cannot be deleted.
-- **Polling units:** CSV import. The whole file is checked in the browser first (required columns, empty cells, duplicate or unsafe `pu_code`, non-numeric registered voters) and nothing is sent until it is clean. Import runs in batches of 500 and is repeatable: existing codes are updated, new ones added. Plus a searchable list.
-- **Users:** add one user of any role, import agents from CSV (with a pre-check that every polling unit exists, and a downloadable file of any rows that failed), edit role or assignment, reset a password, and **disable / enable** an account. Disabling takes effect on the next request: the database stops recognising the person's role, so every agent, officer and admin permission stops matching immediately.
-- **Audit log:** filter by table, action, date and record ID; expand a row to see exactly which fields changed (old value struck through, new value beside it) and who did it. Account creation and password resets are logged with the admin who did them; passwords are never logged.
-- **Export:** CSV of every polling unit's figures and party votes for an election. It includes flagged and unverified results with a `status` column (it is the raw record, not the public totals), and can optionally list polling units that have not reported. Text cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet never runs them as formulas.
-- **Fix to login:** phone numbers typed the Nigerian way (`0801 234 5678`) are now converted to `+234…` before sign-in, because Supabase stores phones in international format.
+## 3. Non-Goals
 
-**Why an Edge Function:** creating a login needs the `service_role` key, which must never reach the browser. The `admin-users` function holds it, checks that the caller is a signed-in, enabled admin on every request, creates the login and its profile together (rolling back the login if the profile fails), and writes the audit entry.
+- Rebuilding the web screens as native Flutter screens (revisit only if the WebView proves insufficient, see section 8).
+- Any connection to INEC systems.
+- OCR, SMS/USSD fallback and anomaly detection (still Phase 2).
+- A separate backend server. Supabase remains the only backend.
 
-### What the homepage includes
-The public front door is now `/` (the results dashboard moved to `/results`). No SQL changes and no new packages.
-- **Hero** with the unofficial-tool notice, then the **live track count**: polling units on the platform, results reported, results verified, a progress bar and coverage (states, LGAs, wards). It reads the `reporting_progress` view and refreshes with realtime events plus a 20-second timer, the same way the results pages do.
-- **Next elections**: days to go to 16 January 2027 (presidential and National Assembly) and 6 February 2027 (governorship and State Houses of Assembly).
-- **Nigerian elections guide** (`#elections`): national numbers, offices and how each winner is decided, the EC8A to EC8E collation chain, PVC / BVAS / IReV, the 2027 calendar with Done / Next / Upcoming markers, and the 2023 presidential result for reference.
-- **How it works** (`#how-it-works`) with the three illustrations in `public/assets`, **FAQ** (`#faq`, native `<details>`, no script) and a closing call to action.
-- **Editing the facts:** every date, count and result lives in `src/lib/electionFacts.js` with a "last reviewed" note. Update that one file when INEC changes a date or publishes the 2027 register.
-- **Type:** Montserrat for headings and numbers, Poppins for body text (loaded in `index.html`, set as `--font-display` and `--font-sans` in `src/index.css`). Body text is 16px or larger, with slate-700 or darker on white.
+## 4. Users and Roles
 
-### Known gaps (planned)
-- Public viewers only receive realtime events for rows they may read (verified results), so unverified submissions appear on the next 20-second refresh. For election day with many viewers, cache the totals (materialized views or an edge cache) before launch; each viewer currently queries the database directly. Feature 6 covers this.
-- The public dashboard downloads about 220 KB gzipped (the chart library is about 100 KB of it). Check it on a throttled 3G profile in Feature 6; the table and share strip work without the chart if it needs trimming.
-- Flagged results are excluded from every total and from public pages.
-- Progress views count every polling unit on each request, which is fine for a state and needs materializing for a national election.
-- There is no "change my password" screen yet, so passwords set by an admin stay until an admin resets them (Feature 6).
-- Users created before Feature 5 (for example by SQL) have no stored email, so the Users list shows only their phone. This is display only; they can still log in.
-- Disabling an account blocks all access through the database at once, but does not revoke the person's Supabase session token. It is harmless on its own because the token grants no role.
-- Polling unit and ward moves are not blocked once results exist: re-importing a polling unit under a different ward moves its results with it.
+Unchanged from v1.0. All roles use the same web app, inside the mobile shell or in a browser.
 
-## ✨ Features
-
-- **Agent portal:** secure login, result entry form with live validation, multi-image upload with compression, offline draft queue
-- **Verification:** ward/LGA officers compare entered figures against the uploaded sheet, then verify or flag
-- **Live dashboard:** totals per party, reporting progress, drill-down from State to Polling Unit, realtime updates
-- **Admin console:** manage elections, parties, polling units and agents, with CSV bulk import and results export
-- **Integrity:** row-level security, versioned edits, audit log, SHA-256 image hashes, election lock switch
-
-## 🧱 Tech Stack
-
-| Layer | Tool |
+| Role | Main use of the mobile app |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS (PWA) |
-| Backend / DB / Auth / Storage / Realtime | Supabase (Postgres) |
-| Charts | Recharts |
-| Image compression | browser-image-compression |
-| Hosting | Netlify |
+| Polling unit agent | Enter figures, photograph the EC8A, submit, see status |
+| Ward / LGA officer | Review submissions, verify, flag, request correction |
+| Admin | Elections, parties, imports, users, audit, export (web recommended) |
+| Public viewer | Watch live results and browse the drill-down, no account needed |
 
-## 📁 Project Structure
+Stakeholder: Zamir, who supplied the sample workbooks.
+
+## 5. Current State (what already exists)
+
+| Area | Status |
+|---|---|
+| Schema, RLS, audit triggers, roll-up views, storage policies | Done |
+| Agent portal: validated form, multi-photo upload with compression and SHA-256, offline queue, atomic `submit_result` | Done |
+| Officer verification: figures beside zoomable EC8A, verify / flag / request correction, stale-review protection | Done |
+| Public dashboard: State to LGA to Ward to PU, progress at each level, verified-only or all-reported switch | Done |
+| Admin console: elections, parties, polling unit CSV import, agent CSV import, users, audit log, export, lock switch | Done |
+| Homepage with live track count and elections guide | Done |
+| PWA, mobile polish, load test, security review, change-password screen | Not done (Feature 6) |
+
+## 6. Scope of This Version
+
+### 6.1 Election scope (by-elections)
+
+**Problem.** An election today has no area. `elections` holds only name, type, date and lock state, and `reporting_progress` counts every polling unit in the database. A by-election in one constituency would show every other polling unit as "not reported".
+
+**Requirements**
+- R1. An election can be limited to one or more areas: a whole state, specific LGAs, or specific wards.
+- R2. Progress, totals and drill-down pages for an election include only polling units inside its scope.
+- R3. Agents see only elections that include their assigned polling unit.
+- R4. Officer lists show only in-scope polling units for the chosen election.
+- R5. Admin console lets the admin set an election's scope when creating or editing it.
+- R6. Elections with no scope set behave as today (all polling units) so existing data keeps working.
+
+**Proposed data change** (migration `06_election_scope.sql`): an `election_areas` table (election, plus a state, LGA or ward reference) and scope-aware versions of the progress and totals views.
+
+### 6.2 Registered voters per election (decision needed)
+
+`polling_units.registered_voters` is one number per polling unit. That is enough if the register does not change between elections. If it does, add `election_units` (election, polling unit, registered voters) and read from it first. See open question Q2.
+
+### 6.3 Reference sheets (structure only)
+
+The three workbooks (one per LGA, one sheet per ward, one row per polling unit) show how the data connects. Their values are samples, not data to load, and can be changed freely to test behaviour. Real registers arrive later through the admin console.
+
+**How a sheet row maps to the platform**
+
+| Sheet column | Platform |
+|---|---|
+| RA | Ward name |
+| PU | `polling_units.name` |
+| DELIM | `polling_units.pu_code`, format `SS-LL-WW-PPP` (state, LGA, ward, unit) |
+| NO OF REG. VOTERS | `polling_units.registered_voters` |
+| NO. ACCREDITED VOTERS | `results.accredited_voters` |
+| Party columns (A to ZLP) | `party_votes`, one row per party |
+| VALID VOTERS | `results.valid_votes` (sum of party votes) |
+| REJECT VOTERS | `results.rejected_votes` |
+| TOTAL VOTER CAST | `results.total_votes_cast` (valid plus rejected) |
+| CHECK FOR OVER VOTING | Rule: total cast must not exceed accredited |
+| TOTAL row | `ward_totals` and `lga_totals` views |
+
+**Tested behaviour.** Sample values were filled into a scratch copy of one ward sheet and recalculated. Valid votes are the sum of the party columns, total cast is valid plus rejected, and the check column is total cast minus accredited, so a positive number means over-voting. The sheet's TOTAL row nets that check across units, so an over-vote in one unit can be hidden by an under-vote in another. The platform checks each polling unit on its own, and also checks that accredited does not exceed registered, which the sheet does not.
+
+**Requirements**
+- R7. The importer's columns `state, lga, ward, pu_code, pu_name, registered_voters` match the first columns of these sheets. A conversion script in `data/` turns a sheet into import CSV when real data is ready.
+- R8. The conversion skips TOTAL rows and handles the header sitting on row 1 or row 2.
+- R9. The sheets use a fixed set of party columns. The platform keeps parties in the `parties` table so the list can change by election (see Q7).
+- R10. Real register files stay outside the repo unless the owner approves committing them (Q6).
+
+### 6.4 Mobile app
+
+**Approach.** A Flutter app with one WebView that loads the hosted web app. No screens are duplicated natively.
+
+Requirements
+- M1. Loads the web app from a configurable URL per environment (dev, staging, production), set at build time.
+- M2. Camera and photo library work from the agent's photo upload (the web uses a file input with `capture="environment"`). The shell must request the OS permissions and handle the file chooser.
+- M3. Sign-in persists across app restarts. The web session lives in browser storage, so the WebView's storage must persist and be tested on low-end Android devices.
+- M4. Navigation stays inside the app's own domain. External links open in the system browser.
+- M5. Android back button navigates web history, then exits.
+- M6. A native "no connection" screen with retry when the page cannot load.
+- M7. Opens on a choice between **View live results** (no account) and **Staff sign in**. Signed-in users go straight to their role's home. The marketing homepage is skipped in the app.
+- M8. HTTPS only. No secrets in the app. Debugging disabled in release builds.
+- M9. Splash screen and app icon in the platform's branding, with the "unofficial" notice in the store listing and an About screen.
+- M10. Share links from the web (such as a ward page) open in the app when installed (phase 2).
+
+**Known limitations to design around**
+- The offline submit queue (IndexedDB, retry every 30 seconds) only runs while the page is open. If the agent closes or backgrounds the app, queued results wait until it is reopened. The UI must keep telling agents to wait for the "sent" confirmation.
+- Public pages are not available offline until the web app gets a service worker (Feature 6). A WebView alone does not add that.
+- Mitigation path: ship with the limitation and clear messaging first, then add the PWA service worker, then consider a native queue that sends in the background if field testing shows lost submissions.
+
+**Android first.** iOS follows if Q4 says it is needed. File chooser and permission handling differ between the platforms and each needs its own device testing.
+
+### 6.5 Web changes
+
+- W1. Election scope in the admin console and in every area view (6.1).
+- W2. Feature 6 items: web manifest and service worker, mobile polish, change-password screen, load test, security review.
+- W3. Cache the roll-up totals (materialized views or an edge cache) before an election with many public viewers.
+- W4. A mobile-mode flag so the app can hide marketing sections without forking the UI.
+
+### 6.6 Live results for other users
+
+**What exists.** The public pages (`/results`, `/state`, `/lga`, `/ward`, `/pu`) already work without login, with progress at every level and a 20-second refresh while the tab is visible. Realtime events reach public viewers only for rows they may read, which means verified results. Unverified submissions appear on the next timed refresh. Today each viewer queries the database directly.
+
+**Requirements**
+- L1. Anyone can open live results on the website and in the mobile app with no account.
+- L2. Public figures update without manual refresh, and every page shows a "last updated" time.
+- L3. The default view is verified results only, with the existing switch to include reported but unverified results. The page says which one is showing.
+- L4. Totals and progress are served from a cache (materialized views or an edge cache) refreshed every few seconds, so thousands of viewers do not each hit the database.
+- L5. Pages respect election scope (6.1): a by-election shows only its own areas.
+- L6. In the app, if the connection drops, show the last loaded figures with a clear "offline, last updated at..." note instead of a blank page. Full offline pages need the service worker (W2).
+- L7. A polling unit's entered figures and sheet photos follow the election's `public_pu_detail` setting (`verified` or `all`), so the admin controls how much the public sees.
+- L8. Phase 2: push notifications when a ward or LGA finishes reporting, and share links that open in the app.
+
+**Not changed:** public viewers have read-only access and never see unverified sheet photos unless the admin sets `public_pu_detail` to `all`.
+
+## 7. Monorepo Structure
 
 ```
 collation/
-├── public/assets/           # logos (INEC, party logos), PWA icons
-├── src/
-│   ├── lib/supabase.js      # Supabase client
-│   ├── pages/               # Login, agent/, officer/, admin/, public/
-│   ├── components/          # Layout, SiteHeader/Footer, LiveTrackCount, ProtectedRoute, ImageUploader, ZoomImage, PartyResults
-│   │   └── home/            # Hero, NextElection, ElectionsSection, HowItWorks, Faq, CallToAction
-│   ├── hooks/               # useAuth, useSyncQueue, useLive, useElection, useCountUp
-│   ├── lib/                 # supabase, validate, queue, images, submit, areas, status, electionFacts
-│   └── App.jsx
-├── supabase/schema.sql, 02…05_*.sql, seed.sql
-│   └── functions/admin-users/   # Edge Function (service_role lives here only)
+├── apps/
+│   ├── web/              # existing React + Vite + Tailwind app, moved as-is
+│   └── mobile/           # Flutter WebView shell
+├── supabase/             # schema.sql, 02...05_*.sql, new migrations, seed.sql
+│   └── functions/
+│       └── admin-users/  # Edge Function (service_role stays here only)
+├── data/                 # import conversion script and sample CSV
+├── docs/                 # PRD.md, architecture notes
+├── .github/workflows/    # CI, path-filtered per app
 ├── netlify.toml
-└── .env.example
+├── package.json          # npm workspaces for JS packages only (apps/web)
+└── README.md
 ```
 
-## 🚀 Getting Started
+**Rules**
+- Flutter and Node tooling stay separate: each app keeps its own dependency files and build commands.
+- `supabase/` lives at the repo root because both apps depend on it. Every schema change is a numbered SQL file or migration, reviewed with the screens that use it.
+- Netlify builds only `apps/web`: set the base directory to `apps/web` and confirm the publish path on the first deploy.
+- CI runs per path: web lint and build when `apps/web/**` changes, Flutter analyze and tests when `apps/mobile/**` changes, SQL checks when `supabase/**` changes.
+- `.gitignore` must include `node_modules`, `dist`, `.env`, `.DS_Store`, **`supabase/.temp`** (it holds project link details and is not ignored today), Flutter build output, and keystore files.
+- Environment values (Supabase URL, anon key, web app URL) come from per-environment config, never from committed files. The `service_role` key never appears in the repo.
 
-Prerequisites: Node.js 18+, a free [Supabase](https://supabase.com) account, a [Netlify](https://netlify.com) account, Git.
+## 8. Technical Decisions
 
-```bash
-git clone https://github.com/<your-username>/collation.git
-cd collation
-npm install
-cp .env.example .env     # then fill in your keys
-npm run dev              # http://localhost:5173
-```
+| Decision | Choice | Reason |
+|---|---|---|
+| Mobile approach | Flutter WebView shell | Reuses the finished web app; native only where the browser falls short |
+| WebView package | Decide in a short spike | Compare `webview_flutter` and `flutter_inappwebview` on file chooser, camera permission and storage persistence |
+| Backend | Existing Supabase project | Already holds the schema, RLS, storage, realtime and the admin Edge Function |
+| Hosting | Netlify for web, Play Store for Android | Existing deploy flow |
+| Re-evaluate native screens | If field tests show lost submissions or unusable camera flow | A WebView is the lowest-effort start, not a promise |
 
-### Set up Supabase
+## 9. Non-Functional Requirements
 
-Do these in order; each step depends on the one before it.
+- **Performance:** public dashboard under 3 seconds on 3G (the page is about 220 KB gzipped today; check on a throttled profile). Photos at most 1 MB each.
+- **Scalability:** design for many agents submitting within a few hours and a much larger number of public viewers watching at once (target in Q9). Upgrade the Supabase plan before election day, serve viewer totals from a cache, and load test both groups.
+- **Security:** RLS on every table, private storage bucket, audit trail, authorization enforced in the database. Disabled accounts stop working at the next request.
+- **Privacy:** agent phone numbers and emails are personal data under the Nigeria Data Protection Act. Publish a privacy notice with the store listing.
+- **Reliability:** database backups on; point-in-time recovery on a paid plan before election day.
+- **Accessibility:** large touch targets and high contrast (already in the web styling). Hausa, Yoruba, Igbo and Pidgin labels stay Phase 2.
 
-**1. Create the project.** At supabase.com choose **New project**, pick the region closest to your users, and save the database password somewhere safe.
+## 10. Success Metrics (proposed targets)
 
-**2. Lock down sign-ups.** In **Authentication → Sign In / Providers**, switch **off** "Allow new users to sign up". Accounts are created only by an admin. (The dashboard's "Add user" button and the `admin-users` function still work.) Keep the **Email** provider on. If agents will log in with a phone number, also enable the **Phone** provider; if the dashboard insists on SMS provider details, use email logins instead.
+- At least 90% of in-scope polling units report within 6 hours of the close of polls.
+- Under 2% of submissions flagged for arithmetic errors.
+- Median submission time under 90 seconds on mobile.
+- Photo upload success of at least 98% on first or queued retry attempt.
+- Zero unauthorised cross-polling-unit edits.
+- Crash-free sessions in the mobile app of at least 99%.
+- Public figures no more than 30 seconds behind the verified data, and shown with a last-updated time.
 
-**3. Create the storage bucket** `result-sheets` (private). In **SQL Editor**, run:
+## 11. Milestones
 
-```sql
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('result-sheets', 'result-sheets', false, 5242880, array['image/jpeg'])
-on conflict (id) do nothing;
-```
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Monorepo migration | Web app moved to `apps/web`, Netlify deploys from it, CI green, `.gitignore` fixed |
+| M1 | Election scope | Migration, scope-aware views, admin UI and agent/officer filtering working on test data |
+| M2 | Import conversion script | Script turns a ward sheet into the importer's CSV and passes the importer's checks on the sample workbooks |
+| M3 | Mobile shell spike | WebView package chosen; login, persistence, camera and photo upload working on real Android devices |
+| M4 | Mobile shell v1 | Items M1 to M9 done; internal test build distributed |
+| M5 | Web Feature 6 and live viewing | Service worker, change-password, cached totals for viewers, load test for agents and viewers, security review |
+| M6 | Dry run | Pilot with real devices on 3G/4G and fake agents across several wards |
+| M7 | Release | Store listing, privacy notice and unofficial-tool notice live; election-day support plan ready |
 
-(The app only ever uploads compressed JPEGs of about 1 MB, so 5 MB / JPEG-only is a safe cap. The bucket must stay private.)
+## 12. Risks and Mitigations
 
-**4. Run the SQL files**, each once, in this order, in the SQL Editor (paste the whole file, **Run**):
+| Risk | Mitigation |
+|---|---|
+| Camera or file chooser fails inside the WebView on some phones | Early spike on low-end Android; fall back to gallery pick; consider native camera via a bridge |
+| Queued submissions stuck when the app is closed | Clear "wait for sent" messaging; background send as a later option; admin can see unreported units |
+| WebView storage cleared by the OS | Test on low memory; keep drafts short-lived; prompt re-login gracefully |
+| By-election scope done wrong shows false "not reported" | Scope tests on a seeded multi-LGA election before real data |
+| Polling unit moves after results exist (re-import changes the ward) | Block ward changes once results exist, or warn in the importer |
+| Store rejection for a thin WebView wrapper or political content | Add native value (permissions, offline screen, About), clear unofficial notice, check each store's policy for election content |
+| Traffic spike on election day from agents and viewers | Cached totals, paid plan, load test to the Q9 target |
+| Data leakage via repo | `.env` and `supabase/.temp` ignored, no service key in the client, secret scanning in CI |
 
-1. `supabase/schema.sql`
-2. `supabase/02_agent_submit.sql`
-3. `supabase/03_officer_review.sql`
-4. `supabase/04_public_dashboard.sql`
-5. `supabase/05_admin_console.sql`
-6. `supabase/seed.sql` (test data only; skip it for a real election)
+## 13. Open Questions
 
-If one fails, fix the cause before running the next. Running a file twice will error on objects that already exist, which is expected.
+- Q1. Which elections come first, and over which areas? (Drives the scope model and test data.)
+- Q2. Does the registered-voter count change between elections? (Decides whether `election_units` is needed.)
+- Q3. Do agents cover one polling unit each, or a ward? Today an agent is assigned to exactly one.
+- Q4. Android only for launch, or iOS too?
+- Q5. Distribution: Play Store, direct APK to agents, or both?
+- Q6. When real register files arrive, may they and the generated CSVs be committed to the repo, or kept outside it?
+- Q7. Is the party list for by-elections different per election? Parties are global today.
+- Q8. Should the public default be verified results only, or all reported results with a label? (L3 assumes verified only.)
+- Q9. What is the expected peak number of people watching at once? This sets the caching and load-test target.
+- Q10. Do any viewers need a login for extra access, such as party stakeholders? L1 assumes everyone watches without an account.
 
-**5. Add the keys to `.env`.** From **Settings → API** copy the **Project URL** and the **anon public** key:
+## 14. Out of Scope for Now
 
-```
-VITE_SUPABASE_URL=https://<ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon key>
-```
-
-> ⚠️ Never put the `service_role` key in the frontend, in `.env`, or in Git.
-
-**6. Create the first admin** (below), then **deploy the `admin-users` function** (below). Every later account is created from the admin console.
-
-**7. Check it works:** log in as the admin, open `/admin`, add a polling unit CSV and an agent, log in as that agent in a private window, submit a result, then open the public page `/` while logged out.
-
-### Create the first admin
-1. **Authentication → Users → Add user → Create new user**, tick **Auto Confirm User**.
-2. In the SQL Editor:
-
-```sql
-insert into profiles (id, full_name, email, role)
-values ('<user-uuid>', 'Admin', '<the email you used>', 'admin');
-```
-
-### Deploy the admin-users function
-Needs the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`npm i -g supabase` or your package manager's version).
-
-```bash
-supabase login
-supabase link --project-ref <your-project-ref>      # the <ref> in your project URL
-supabase functions deploy admin-users --no-verify-jwt
-```
-
-`--no-verify-jwt` is intentional: the function checks the caller itself (valid session, role `admin`, not disabled) and refuses everyone else. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to the function by Supabase; you set nothing. If you prefer the dashboard, create a function named `admin-users` under **Edge Functions**, paste `supabase/functions/admin-users/index.ts`, and turn off "Verify JWT".
-
-To confirm it deployed, log in as admin, go to **Users**, and add a user. A message saying the function "is not deployed yet" means the name or project link is wrong.
-
-### Create a test agent
-Easiest: **Admin → Users → Add a user**, role *Polling unit agent*, search the polling unit, set a password. (Or by SQL, after creating the auth user in the dashboard:)
-
-```sql
-insert into profiles (id, full_name, role, polling_unit_id)
-values ('<user-uuid>', 'Test Agent', 'agent', (select id from polling_units where pu_code = '01-01-01-001'));
-```
-
-## 📥 Importing Data (Admin → Polling units / Users)
-
-**Polling units** (`polling_units.csv`)
-```csv
-state,lga,ward,pu_code,pu_name,registered_voters
-Lagos,Ikeja,Ward 01,25-10-01-001,Primary School I,1250
-```
-
-**Agents** (`agents.csv`)
-```csv
-full_name,phone,email,pu_code,password
-Ada Obi,08012345678,ada@example.com,25-10-01-001,ChangeMe123!
-```
-
-## ☁️ Deploying to Netlify
-
-1. Push to GitHub, then in Netlify: **Add new site → Import an existing project**.
-2. Build command `npm run build`, publish directory `dist` (already set in `netlify.toml`, which also handles client-side routing).
-3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Site settings → Environment variables**.
-4. Deploy. Every push to `main` redeploys; add a custom domain under **Domain management**.
-
-## 🔐 Security Checklist
-
-- [x] Row Level Security enabled on every table (schema.sql)
-- [x] Agents can only insert/update results for their assigned PU (policy + trigger)
-- [x] Storage policies restrict uploads per polling unit (bucket must be private)
-- [x] `service_role` key is used only inside the `admin-users` Edge Function (never in the repo or frontend)
-- [x] Public sign-ups disabled (Authentication settings)
-- [ ] Election **lock** switch tested: lock, then confirm an agent cannot submit and an officer cannot verify; unlock and confirm they can
-- [x] Audit triggers record every insert/update/delete on key tables
-- [ ] Default agent passwords changed (admin reset until Feature 6 adds a change-password screen)
-
-## ✅ Pre-Election Checklist
-
-- [ ] Upgrade Supabase to a paid plan, enable point-in-time backups
-- [ ] Load test with simulated agents submitting at once
-- [ ] Dry run with real devices on 3G/4G
-- [ ] Verify all polling units and agent assignments
-- [x] "Unofficial platform" disclaimer in the shared footer
-
-## 🗺️ Roadmap
-
-- [ ] OCR to pre-fill figures from EC8A photos
-- [ ] SMS/USSD fallback submission
-- [ ] Anomaly detection (turnout above 100%, unusual swings)
-- [ ] Heatmaps and PDF/Excel reports
-- [ ] Multi-language UI (Hausa, Yoruba, Igbo, Pidgin)
-
-## ⚖️ Legal and Branding
-
-- Use INEC and party logos only with appropriate permission, and keep a visible notice that this is not an official INEC platform.
-- Handle agent personal data in line with the Nigeria Data Protection Act.
-
-## 📄 License
-
-MIT. See `LICENSE` for details.
+OCR of result sheets, SMS/USSD submission, anomaly detection, heatmaps, multi-language UI, and native rewrites of the web screens.
