@@ -205,7 +205,7 @@ Section 6.7 describes the public, no-login flow, which is built. The **situation
 |---|---|---|
 | Which results | Verified only by default, with a switch to include reported | All reported results, including unverified, and officer-flagged rows marked as excluded |
 | Polling unit level | A list of units with a status | A spreadsheet grid, one row per unit, matching the workbook in 6.3 |
-| Charts | Party totals and progress | Votes by party, reporting progress and turnout at **every** level |
+| Charts | Party totals and progress | Votes by party, reporting progress and turnout at **every** level, plus party strength and the leading party across the level's children |
 | Geography | Read-only | Fully editable |
 | Import | None | Workbook-derived CSV import |
 
@@ -216,7 +216,7 @@ Section 6.7 describes the public, no-login flow, which is built. The **situation
 - S1. The election overview lists every election with its reporting progress and its own charts, and each row opens that election.
 - S2. The ward screen is a grid with one row per polling unit and the columns of 6.3 in the same order: S/N, PU code, PU name, registered voters, accredited voters, one column per party, valid votes, rejected votes, total votes cast, and the over-voting check. It ends in a totals row.
 - S3. Over-voting and over-accreditation are shown per unit in red, and at every roll-up as a **count of affected polling units** plus their excess. They are never netted into a single signed figure, so an over-vote in one unit cannot be hidden by an under-vote in another.
-- S4. Every level shows the same three charts: votes by party, reporting progress, and turnout.
+- S4. Every level shows votes by party, reporting progress and turnout. Every level that has children (election, state, LGA) additionally shows the children's party shares side by side as a 100% stacked bar, and a table naming the leading party in each child with its margin and how much of that child has actually counted — a lead in an area that is 4% reported is not a lead yet, and a table that hides the difference misleads. Charts are only drawn where they mean something: a "comparison" of one child is suppressed rather than drawn as a single bar.
 - S5. N1 applies here too: each row of each list shows that child's own figures, for example "42 of 60 polling units verified".
 - S6. Officer-flagged results are visible but excluded from totals, and the grid states how many were excluded and how many votes they hold — otherwise a ward looks finished when it is not.
 - S7. N6 applies here too: an unreported unit shows its register details and "Awaiting result", never zeros. Where registered voters are unknown (R12), it shows "not available" and turnout is omitted rather than shown as zero.

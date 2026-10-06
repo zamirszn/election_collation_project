@@ -23,21 +23,33 @@ export const ADMIN_LEVELS = {
     childFigures: 'state_figures', childKey: 'state_id', childLabel: 'States',
     childSort: 'state_name', childNameKey: 'state_name',
     childPath: (eid, r) => `/admin/results/${eid}/state/${r.state_id}`,
+    // The singular, lowercase noun, for sentences built around one child ("leading each state").
+    // `childLabel` is the plural used as a heading, and substituting one for the other reads wrong.
+    childNoun: 'state',
+    // The party breakdown of each child, which is what makes a comparison chart possible: the
+    // totals view for the level *below* this one, keyed by that level's own id.
+    childTotals: 'state_totals', childTotalsKey: 'state_id',
   },
   state: {
     figures: 'state_figures', key: 'state_id', nameKey: 'state_name',
     childFigures: 'lga_figures', childKey: 'lga_id', childLabel: 'Local governments',
     childSort: 'lga_name', childNameKey: 'lga_name',
     childPath: (eid, r) => `/admin/results/${eid}/lga/${r.lga_id}`,
+    childNoun: 'local government',
+    childTotals: 'lga_totals', childTotalsKey: 'lga_id',
   },
   lga: {
     figures: 'lga_figures', key: 'lga_id', nameKey: 'lga_name',
     childFigures: 'ward_figures', childKey: 'ward_id', childLabel: 'Wards',
     childSort: 'ward_name', childNameKey: 'ward_name',
     childPath: (eid, r) => `/admin/results/${eid}/ward/${r.ward_id}`,
+    childNoun: 'ward',
+    childTotals: 'ward_totals', childTotalsKey: 'ward_id',
   },
   // The ward is the end of the descent and renders as the grid rather than as another list, but it
   // still carries a level so the ward grid can name itself and build its breadcrumb the same way.
+  // Its children are polling units, whose party votes come from the grid RPC rather than from a
+  // roll-up view, so there is no `childTotals` here.
   ward: {
     figures: 'ward_figures', key: 'ward_id', nameKey: 'ward_name',
     childFigures: null, childKey: 'polling_unit_id', childLabel: 'Polling units',
@@ -69,13 +81,18 @@ export async function loadAdminArea(level, id, eid) {
   let totQ = db(PARTY_TOTALS[level]).select('*').eq('election_id', eid)
   if (!isRoot) totQ = totQ.eq(cfg.key, id)
 
-  const [el, fig, children, totals, parties] = await Promise.all([
+  // The children's own party breakdown, for the comparison charts. Unlike `children` this is not
+  // narrowed to the current area — the whole point is to see every child side by side.
+  let childTotQ = Promise.resolve({ data: [] })
+  if (cfg.childTotals) childTotQ = db(cfg.childTotals).select('*').eq('election_id', eid)
+
+  const [el, fig, children, totals, parties, childTotals] = await Promise.all([
     db('elections').select('id,name,election_type,election_date,is_locked').eq('id', eid).maybeSingle(),
-    figQ.maybeSingle(), childQ, totQ, db('parties').select('*').order('acronym'),
+    figQ.maybeSingle(), childQ, totQ, db('parties').select('*').order('acronym'), childTotQ,
   ])
 
   // Throw rather than return the error, so useLive surfaces it and the page can retry.
-  const failed = [el, fig, children, totals, parties].find((r) => r.error)
+  const failed = [el, fig, children, totals, parties, childTotals].find((r) => r.error)
   if (failed) throw new Error(failed.error.message)
 
   return {
@@ -84,7 +101,21 @@ export async function loadAdminArea(level, id, eid) {
     children: children.data ?? [],
     totalsRows: totals.data ?? [],
     parties: parties.data ?? [],
+    childTotalsRows: childTotals.data ?? [],
   }
+}
+
+// Nests a flat (child, party, votes) list into { [childId]: { [partyId]: votes } }, which is the
+// shape the comparison charts want. Kept here rather than in a component so the ward grid, the area
+// pages and the election overview cannot each build it slightly differently.
+export function groupByChild(rows, childKey) {
+  const out = new Map()
+  for (const r of rows ?? []) {
+    const k = r[childKey]
+    if (!out.has(k)) out.set(k, {})
+    out.get(k)[r.party_id] = num(r.votes)
+  }
+  return out
 }
 
 // Turnout is only computable where a register is published. Abia and Benue have none, so this

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
+import { QualityPanel } from '../../components/admin/Analytics'
 import ResultCharts from '../../components/admin/ResultCharts'
 import WardResultsGrid, { wardCsvRows } from '../../components/admin/WardResultsGrid'
 import PartyResults from '../../components/PartyResults'
@@ -103,6 +104,7 @@ export default function WardGrid() {
         <>
           <FiguresSummary figures={f} />
           <FigureWarnings figures={f} />
+          <QualityPanel figures={f} />
 
           <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
           <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
