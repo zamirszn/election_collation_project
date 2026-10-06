@@ -1,0 +1,20 @@
+name: supabase
+on:
+  push:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase.yml"
+  pull_request:
+    paths:
+      - "supabase/**"
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # No Supabase CLI / database available yet. Placeholder gate so SQL changes
+      # still require a green check. Replace with `supabase db lint` /
+      # `supabase db diff --linked` once the CLI is wired up.
+      - name: SQL files present
+        run: |
+          test -n "$(find supabase -name '*.sql' -print -quit)" && echo "SQL files found"

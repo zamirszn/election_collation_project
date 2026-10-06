@@ -1,0 +1,21 @@
+name: mobile
+on:
+  push:
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Flutter scaffold not yet present (M3)
+        run: |
+          if [ -f apps/mobile/pubspec.yaml ]; then
+            echo "Placeholder only; wire up 'flutter analyze' in M3."
+          else
+            echo "No pubspec.yaml yet — nothing to analyze."
+          fi

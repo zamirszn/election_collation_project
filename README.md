@@ -2,7 +2,7 @@
 
 **Version:** 2.0 | **Status:** Draft | **Repo type:** Monorepo (web + mobile + Supabase)
 
-> This document supersedes the original `PRD.md` (v1.0, web only). v1.0 listed native mobile apps as a non-goal; that is now in scope as a WebView shell around the web app. Sections about agent, officer, public and admin behaviour in v1.0 still hold unless changed below.
+> This document supersedes the original `docs/PRD.md` (v1.0, web only). v1.0 listed native mobile apps as a non-goal; that is now in scope as a WebView shell around the web app. Sections about agent, officer, public and admin behaviour in v1.0 still hold unless changed below.
 
 > **Positioning:** This is an unofficial party/observer result tracking tool. Only INEC's official collation and the IReV portal are legally authoritative. Every public page and the mobile app's store listing carry that notice.
 
@@ -18,6 +18,8 @@ The platform lets polling unit agents enter results and upload the signed result
 2. **By-election support**: an election has a state, the state has LGAs, then wards and polling units, and an election can cover only part of that tree.
 3. A **monorepo** so web, mobile and database changes ship together.
 4. A clear **data shape**, taken from three sample workbooks (Ekeremor, Kolokuma/Opokuma, Ogbia) supplied by Zamir. They show the structure only and are not data to load.
+5. An **admin situation room**: a drill-down from election to state to LGA to ward to polling unit, ending in a spreadsheet-style ward grid that mirrors the sample workbooks, with charts at every level.
+6. **Real geography**: INEC's full polling unit register for Bayelsa, Abia and Benue, loaded through the admin console and editable there afterwards.
 
 ## 2. Goals
 
@@ -27,6 +29,8 @@ The platform lets polling unit agents enter results and upload the signed result
 4. A change to the database and the screens that use it lands in a single pull request.
 5. Keep the existing integrity guarantees (RLS, audit log, image hashes, officer verification, lock switch).
 6. Anyone can follow live results on the website and in the mobile app without an account.
+7. An admin can watch an election the way the workbook is laid out — one screen per level, ending in a row per polling unit — and can see an over-vote on the unit where it happened rather than inside a netted total.
+8. Every screen is usable by someone who is not technical: plain language with no database or developer jargon, no raw error text, large tap targets, and an obvious next step on every screen including the empty ones.
 
 ## 3. Non-Goals
 
@@ -97,16 +101,24 @@ The three workbooks (one per LGA, one sheet per ward, one row per polling unit) 
 | VALID VOTERS | `results.valid_votes` (sum of party votes) |
 | REJECT VOTERS | `results.rejected_votes` |
 | TOTAL VOTER CAST | `results.total_votes_cast` (valid plus rejected) |
-| CHECK FOR OVER VOTING | Rule: total cast must not exceed accredited |
+| CHECK FOR OVER VOTING | `results.over_voting` (total cast minus accredited). Stored and flagged, never blocked — see below |
 | TOTAL row | `ward_totals` and `lga_totals` views |
 
 **Tested behaviour.** Sample values were filled into a scratch copy of one ward sheet and recalculated. Valid votes are the sum of the party columns, total cast is valid plus rejected, and the check column is total cast minus accredited, so a positive number means over-voting. The sheet's TOTAL row nets that check across units, so an over-vote in one unit can be hidden by an under-vote in another. The platform checks each polling unit on its own, and also checks that accredited does not exceed registered, which the sheet does not.
+
+**Change (decided 2026-10-06): the checks are recorded, not enforced.** A result where total cast exceeds accredited, or where accredited exceeds registered, is **stored and shown in red** instead of being rejected. Agents work in the field on one attempt at the sheet, so a figure they can see but cannot record is worse than a figure recorded and flagged. Both conditions are computed at every level as counts of affected polling units, never as a netted total, so an over-vote can never be hidden by an under-vote elsewhere. The only rule still enforced at write time is arithmetic: `total cast = valid + rejected`.
+
+The constraint removed to allow this is `check (total_votes_cast <= accredited_voters)` on `results`. Note that Postgres names both of that table's remaining multi-column checks `results_check` and `results_check1`, so the migration drops by discovered name and must not guess — dropping the wrong one would remove the arithmetic guard instead.
 
 **Requirements**
 - R7. The importer's columns `state, lga, ward, pu_code, pu_name, registered_voters` match the first columns of these sheets. A conversion script in `data/` turns a sheet into import CSV when real data is ready.
 - R8. The conversion skips TOTAL rows and handles the header sitting on row 1 or row 2.
 - R9. The sheets use a fixed set of party columns. The platform keeps parties in the `parties` table so the list can change by election (see Q7).
 - R10. Real register files stay outside the repo unless the owner approves committing them (Q6).
+- R11. **Real geography for three states.** INEC's polling unit register is loaded for Bayelsa, Abia and Benue: the full hierarchy of state, LGA, ward and polling unit with delimitation codes. Verified counts are Bayelsa 8 LGAs / 105 wards / 2,244 polling units, Abia 17 / 184 / 4,062, Benue 23 / 276 / 5,102 — 11,408 units. Codes are stored with hyphens (`06-02-01-010`); the source returns slashes and must be converted on ingest.
+- R12. **Registered voters per polling unit are available for Bayelsa only.** INEC publishes them in its PVC-collection sheet for Bayelsa (2,244 rows); for Abia and Benue only state-level totals are published. Those two states load with `registered_voters` **null**, which the UI shows as "not available" and never as zero, and turnout is not computed for them. A unit with no register must never be flagged for accredited exceeding registered. The figures are never backfilled from another source.
+- R13. **The register is snapshotted, not fetched live.** A script in `data/` fetches it once and writes CSV outside the repo; the app never calls the source at runtime. The source API is undocumented, carries no licence, and its key is scraped from a browser bundle, so it is not a dependency we can rely on.
+- R14. **Import reports data-quality problems rather than rejecting the file.** Observed in the three sample workbooks and expected in real ones: a repeated placeholder registered-voter figure, a unit with zero registered voters, units with implausibly small registers, a polling unit name repeated across two different codes, sheets whose RA column disagrees with the sheet name, and defective check-column formulas. These surface as a review list.
 
 ### 6.4 Mobile app
 
@@ -137,6 +149,9 @@ Requirements
 - W2. Feature 6 items: web manifest and service worker, mobile polish, change-password screen, load test, security review.
 - W3. Cache the roll-up totals (materialized views or an edge cache) before an election with many public viewers.
 - W4. A mobile-mode flag so the app can hide marketing sections without forking the UI.
+- W5. The admin situation room (6.8): the drill-down routes, the ward grid and the charts at every level, built out of the existing shell rather than a second navigation model.
+- W6. Geography CRUD and the workbook import (6.8 S8, S9), which the register load (R11) also uses.
+- W7. The usability requirements U1 to U5, applied to the whole app — the admin console, the public home page and the agent mobile surface alike, not only to the new screens.
 
 ### 6.6 Live results for other users
 
@@ -161,12 +176,13 @@ The app is browsed the way the sheets are laid out: you go down one level at a t
 1. **Elections:** the user picks an election.
 2. **States:** the states the election covers (see 6.1).
 3. **LGAs:** the LGAs in the chosen state.
-4. **Polling units:** the polling units in the chosen LGA. Units are grouped under their ward heading (see Q11).
-5. **Polling unit detail:** everything known about that one unit.
+4. **Wards:** the wards in the chosen LGA.
+5. **Polling units:** the polling units in the chosen ward. This screen is the equivalent of one sheet, which is why the ward earns its own level rather than appearing as a heading inside the unit list (Q11, answered 2026-10-06).
+6. **Polling unit detail:** everything known about that one unit.
 
 **Requirements**
 - N1. Every list level shows the rolled-up total and reporting progress for each item, for example "42 of 60 polling units verified".
-- N2. A breadcrumb (Election > State > LGA > Unit) and the Android back button return one level at a time.
+- N2. A breadcrumb (Election > State > LGA > Ward > Unit) and the Android back button return one level at a time.
 - N3. Everything shown is limited to the chosen election's scope.
 - N4. The same flow works on the website and in the mobile app (the app loads the web screens).
 - N5. The polling unit detail screen shows:
@@ -178,6 +194,44 @@ The app is browsed the way the sheets are laid out: you go down one level at a t
   - Status: awaiting result, pending verification, verified, flagged, or no voting held (with reason)
   - Time of last update, and the sheet photos as allowed by the election's `public_pu_detail` setting
 - N6. A unit with no result yet still opens and shows its register details with "Awaiting result", never zeros.
+
+### 6.8 Admin situation room
+
+Section 6.7 describes the public, no-login flow, which is built. The **situation room** is the same descent behind a login, for the admin watching an election and for a party's situation room on the day. It is not a different navigation model — it is the same five levels with more detail and more honesty about what is unsettled.
+
+**What differs from the public flow**
+
+| | Public (6.7) | Admin situation room |
+|---|---|---|
+| Which results | Verified only by default, with a switch to include reported | All reported results, including unverified, and officer-flagged rows marked as excluded |
+| Polling unit level | A list of units with a status | A spreadsheet grid, one row per unit, matching the workbook in 6.3 |
+| Charts | Party totals and progress | Votes by party, reporting progress and turnout at **every** level |
+| Geography | Read-only | Fully editable |
+| Import | None | Workbook-derived CSV import |
+
+**Routes.** `/admin/results` (all elections), then `/admin/results/:eid`, `/admin/results/:eid/state/:id`, `/admin/results/:eid/lga/:id`, `/admin/results/:eid/ward/:id`. The election is a path segment, not a query parameter, so every level is linkable and the Android back button works.
+
+**Requirements**
+
+- S1. The election overview lists every election with its reporting progress and its own charts, and each row opens that election.
+- S2. The ward screen is a grid with one row per polling unit and the columns of 6.3 in the same order: S/N, PU code, PU name, registered voters, accredited voters, one column per party, valid votes, rejected votes, total votes cast, and the over-voting check. It ends in a totals row.
+- S3. Over-voting and over-accreditation are shown per unit in red, and at every roll-up as a **count of affected polling units** plus their excess. They are never netted into a single signed figure, so an over-vote in one unit cannot be hidden by an under-vote in another.
+- S4. Every level shows the same three charts: votes by party, reporting progress, and turnout.
+- S5. N1 applies here too: each row of each list shows that child's own figures, for example "42 of 60 polling units verified".
+- S6. Officer-flagged results are visible but excluded from totals, and the grid states how many were excluded and how many votes they hold — otherwise a ward looks finished when it is not.
+- S7. N6 applies here too: an unreported unit shows its register details and "Awaiting result", never zeros. Where registered voters are unknown (R12), it shows "not available" and turnout is omitted rather than shown as zero.
+- S8. Geography is editable in the admin console: add, rename and delete states, LGAs, wards and polling units. A delete is refused with a plain-language reason when children or results exist.
+- S9. A workbook-derived CSV can be imported into an election, resolving polling units by their code and parties by their acronym, and refusing unknown parties rather than inventing them. The import reports data-quality problems as a review list (R14).
+- S10. **These screens are admin-only.** The new database views over `results` serve flagged rows, so they must be created with `security_invoker = true` — the existing roll-up views are plain views that run with the owner's rights and bypass row-level security, which is exactly why they filter `status` themselves. Getting this wrong leaks flagged results to every role the view is granted to.
+- S11. S8's deletes must also warn when the area is referenced by an election's scope, since `election_areas` holds area ids without a foreign key and would otherwise keep a pointer to a row that no longer exists.
+
+**Usability requirements (all three surfaces: admin, public home, agent mobile)**
+
+- U1. No raw database or developer text is shown to a user. Failures read as a plain sentence with a short code to quote to support; the underlying text stays in the audit log.
+- U2. Every screen has a next step, including empty ones, and a first-time admin sees the order of setup (polling units, parties, election, users) rather than being led straight to creating an election.
+- U3. A request that fails is not reported as "nothing here". Offline is stated as offline, with a retry.
+- U4. Interactive targets are at least 44px on a phone; numeric fields open a number pad; nothing depends on hover, which does not exist in the mobile WebView.
+- U5. Jargon is not used in the interface: "polling unit" rather than "PU", "the areas it covers" rather than "scope", and status words from a single shared list.
 
 ## 7. Monorepo Structure
 
@@ -246,6 +300,9 @@ collation/
 | M5 | Web Feature 6 and live viewing | Service worker, change-password, cached totals for viewers, load test for agents and viewers, security review |
 | M6 | Dry run | Pilot with real devices on 3G/4G and fake agents across several wards |
 | M7 | Release | Store listing, privacy notice and unofficial-tool notice live; election-day support plan ready |
+| M8 | Admin situation room | Descent from election to ward to polling unit with charts at every level; the ward grid from 6.3; over-voting and over-accreditation stored and flagged rather than blocked; geography CRUD; INEC's register for Bayelsa, Abia and Benue loaded (R11–R13); the usability requirements U1–U5 met on all three surfaces |
+
+M8 is being delivered **out of order, immediately after M1**, because the situation room is what makes collected results watchable and it is the milestone the owner asked for next. It absorbs **M2** (the conversion script), which S9's import needs — so M2 no longer stands alone. M3 to M7 keep their numbers and their order.
 
 ## 12. Risks and Mitigations
 
@@ -259,11 +316,15 @@ collation/
 | Store rejection for a thin WebView wrapper or political content | Add native value (permissions, offline screen, About), clear unofficial notice, check each store's policy for election content |
 | Traffic spike on election day from agents and viewers | Cached totals, paid plan, load test to the Q9 target |
 | Data leakage via repo | `.env` and `supabase/.temp` ignored, no service key in the client, secret scanning in CI |
+| Removing the over-voting guard weakens data integrity | Both checks are computed and shown at every level as counts of affected units, never netted; the arithmetic check `total = valid + rejected` is kept; the migration drops the constraint by discovered name so it cannot remove the arithmetic guard by mistake |
+| A new view over `results` leaks flagged results | New views are created `security_invoker = true` (S10) and verified by querying them as an agent and as anon, not by inspection alone — the existing roll-up views already bypass RLS, so this is a live footgun |
+| Abia and Benue have no per-unit register (R12) | Those units load with `registered_voters` null; turnout is omitted and shown as "not available", never zero, and no unit is flagged for accredited exceeding registered off a missing register |
+| The geography source API changes or disappears | It is snapshotted once to CSV outside the repo and never called at runtime (R13); an MIT-licensed mirror exists as a fallback for the hierarchy, though it has no voter counts |
 
 ## 13. Open Questions
 
 - Q1. Which elections come first, and over which areas? (Drives the scope model and test data.)
-- Q2. Does the registered-voter count change between elections? (Decides whether `election_units` is needed.)
+- Q2. Does the registered-voter count change between elections? (Decides whether `election_units` is needed.) **Now pressing:** the ward grid's registered-voters column and the turnout denominator both read the single `polling_units.registered_voters`, so if the register changes between elections, `election_units` is needed and both must read from it first. See also R12 — for Abia and Benue there is no per-unit register published at all.
 - Q3. Do agents cover one polling unit each, or a ward? Today an agent is assigned to exactly one.
 - Q4. Android only for launch, or iOS too?
 - Q5. Distribution: Play Store, direct APK to agents, or both?
@@ -272,7 +333,8 @@ collation/
 - Q8. Should the public default be verified results only, or all reported results with a label? (L3 assumes verified only.)
 - Q9. What is the expected peak number of people watching at once? This sets the caching and load-test target.
 - Q10. Do any viewers need a login for extra access, such as party stakeholders? L1 assumes everyone watches without an account.
-- Q11. The flow in 6.7 goes from LGA straight to polling units, but the sheets and the built app have a ward level between them. Should wards stay as their own screen (State > LGA > Ward > Unit), or only appear as headings inside the unit list as 6.7 assumes?
+- Q11. **Answered 2026-10-06:** wards keep their own screen — State > LGA > Ward > Unit. A ward is one sheet in the workbooks, so it earns its own level rather than appearing as a heading inside the unit list. See 6.7 and 6.8.
+- Q12. Should election scope be able to target a **senatorial district, federal constituency or state constituency**? Most Nigerian by-elections are for one of those, but 6.1's scope model only reaches a whole state, an LGA or a ward. **Deferred 2026-10-06:** ship the four-level descent first; adding the levels later is additive (one more allowed `level` value in `election_areas` plus a lookup table), so nothing built now needs rework. This matters more now that real geography is loaded.
 
 ## 14. Out of Scope for Now
 

@@ -55,9 +55,12 @@ create table results (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (election_id, polling_unit_id),
-  check (total_votes_cast = valid_votes + rejected_votes),
-  check (total_votes_cast <= accredited_voters)
+  -- Arithmetic only: cast is defined as valid plus rejected.
+  check (total_votes_cast = valid_votes + rejected_votes)
 );
+-- Note: `check (total_votes_cast <= accredited_voters)` used to live in the table above. Over-voting
+-- is now recorded and flagged red rather than blocked, so 07_checks_relaxed.sql drops it and adds
+-- the generated `over_voting` column; a fresh database reaches the same state by running 07.
 
 create table party_votes (
   result_id uuid not null references results on delete cascade,
