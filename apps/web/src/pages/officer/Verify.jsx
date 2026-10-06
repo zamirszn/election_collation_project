@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Layout from '../../components/Layout'
@@ -161,15 +162,15 @@ export default function Verify() {
                 <textarea className="input mt-1" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <div className="flex gap-3">
-                <button className="btn" disabled={busy || reason.trim().length < 3} onClick={() => act(mode)}>{mode === 'correction' ? 'Send correction request' : 'Flag result'}</button>
-                <button className="btn-ghost" onClick={() => { setMode(null); setReason('') }}>Cancel</button>
+                <Button  disabled={busy || reason.trim().length < 3} onClick={() => act(mode)}>{mode === 'correction' ? 'Send correction request' : 'Flag result'}</Button>
+                <Button variant="outline"  onClick={() => { setMode(null); setReason('') }}>Cancel</Button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap gap-3">
-              <button className="btn" disabled={busy || result.status === 'verified'} onClick={() => act('verify')}>{result.status === 'verified' ? 'Verified' : 'Verify'}</button>
-              <button className="btn-ghost" disabled={busy} onClick={() => setMode('correction')}>Request correction</button>
-              <button className="btn-ghost" disabled={busy} onClick={() => setMode('flag')}>Flag issue</button>
+              <Button  disabled={busy || result.status === 'verified'} onClick={() => act('verify')}>{result.status === 'verified' ? 'Verified' : 'Verify'}</Button>
+              <Button variant="outline"  disabled={busy} onClick={() => setMode('correction')}>Request correction</Button>
+              <Button variant="outline"  disabled={busy} onClick={() => setMode('flag')}>Flag issue</Button>
             </div>
           )}
           <p className="mt-3 text-xs text-slate-500">Verify only after comparing every figure with the photo. If the agent edits the result while you are reviewing, you will be asked to reload before verifying.</p>

@@ -1,3 +1,4 @@
+import { Button } from './ui/button'
 import { Link } from 'react-router-dom'
 import { supabase, isConfigured } from '../lib/supabase'
 import { useLive } from '../hooks/useLive'
@@ -93,7 +94,7 @@ export default function LiveTrackCount() {
           <strong className="font-semibold tabular-nums">{fmt(data?.lgas)}</strong> LGAs,{' '}
           <strong className="font-semibold tabular-nums">{fmt(data?.wards)}</strong> wards loaded
         </p>
-        <Link to="/results" className="btn">Open live results</Link>
+        <Button variant="default" asChild><Link to="/results">Open live results</Link></Button>
       </div>
     </section>
   )

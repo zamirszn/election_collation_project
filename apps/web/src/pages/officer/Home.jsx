@@ -1,3 +1,4 @@
+import { Input } from '../../components/ui/input'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../../components/Layout'
@@ -76,7 +77,7 @@ export default function OfficerHome() {
             {wards.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         )}
-        <input className="input w-auto flex-1" placeholder="Search name or PU code" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input className="w-auto flex-1" placeholder="Search name or PU code" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       <p className="mt-4 text-sm text-slate-600">{reported} of {rows.length} polling units reported · {counts.verified || 0} verified · {counts.flagged || 0} flagged</p>

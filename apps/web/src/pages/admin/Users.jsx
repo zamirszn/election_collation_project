@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
@@ -48,17 +50,17 @@ function AddUser({ onDone }) {
         <label className="block text-sm font-medium">Role
           <select className="input mt-1" value={f.role} onChange={(e) => { set('role')(e); setArea(null) }}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
-        <label className="block text-sm font-medium">Full name<input className="input mt-1" value={f.full_name} onChange={set('full_name')} required /></label>
-        <label className="block text-sm font-medium">Email<input type="email" className="input mt-1" value={f.email} onChange={set('email')} /></label>
-        <label className="block text-sm font-medium">Phone<input className="input mt-1" value={f.phone} onChange={set('phone')} placeholder="08012345678" /></label>
+        <label className="block text-sm font-medium">Full name<Input className="mt-1" value={f.full_name} onChange={set('full_name')} required /></label>
+        <label className="block text-sm font-medium">Email<Input type="email" className="mt-1" value={f.email} onChange={set('email')} /></label>
+        <label className="block text-sm font-medium">Phone<Input className="mt-1" value={f.phone} onChange={set('phone')} placeholder="08012345678" /></label>
       </div>
       <p className="text-xs text-slate-500">Give an email, a phone number, or both. Phone login needs the Phone provider enabled in Supabase.</p>
       {f.role !== 'admin' && <div><span className="text-sm font-medium">Works at</span><div className="mt-1"><AreaPicker kind={KIND[f.role]} value={area} onChange={setArea} /></div></div>}
       <div className="flex items-end gap-2">
-        <label className="block flex-1 text-sm font-medium">Temporary password (8+ characters)<input className="input mt-1 font-mono" value={f.password} onChange={set('password')} required minLength={8} /></label>
-        <button type="button" className="btn-ghost" onClick={() => setF((s) => ({ ...s, password: randomPassword() }))}>Generate</button>
+        <label className="block flex-1 text-sm font-medium">Temporary password (8+ characters)<Input className="mt-1 font-mono" value={f.password} onChange={set('password')} required minLength={8} /></label>
+        <Button type="button" variant="outline"  onClick={() => setF((s) => ({ ...s, password: randomPassword() }))}>Generate</Button>
       </div>
-      <button className="btn" disabled={busy}>{busy ? 'Creating…' : 'Create user'}</button>
+      <Button  disabled={busy}>{busy ? 'Creating…' : 'Create user'}</Button>
       <Msg msg={msg} />
     </form>
   )
@@ -127,7 +129,7 @@ function ImportAgents({ onDone }) {
         <div className="mt-3 text-sm">
           <p><strong>{fmt(good)}</strong> ready to create{bad.length > 0 && <>, <strong className="text-red-700">{fmt(bad.length)}</strong> with problems (these will be skipped)</>}.</p>
           {bad.length > 0 && <ul className="mt-2 list-disc rounded-lg bg-red-50 p-3 pl-8 text-red-800">{bad.slice(0, 10).map((r) => <li key={r._line}>Line {r._line} ({r.full_name || 'no name'}): {r.error}</li>)}{bad.length > 10 && <li>…and {bad.length - 10} more</li>}</ul>}
-          {good > 0 && <button className="btn mt-3" onClick={run} disabled={!!prog}>{prog ? `Creating ${prog.done} of ${prog.total}…` : `Create ${fmt(good)} agents`}</button>}
+          {good > 0 && <Button className=" mt-3" onClick={run} disabled={!!prog}>{prog ? `Creating ${prog.done} of ${prog.total}…` : `Create ${fmt(good)} agents`}</Button>}
         </div>
       )}
       {outcome?.fatal && <Msg msg={{ bad: true, text: outcome.fatal }} />}
@@ -190,9 +192,9 @@ function UserRow({ u, me, onChanged, setMsg }) {
           <p className="text-sm text-slate-600">{[u.email, u.phone].filter(Boolean).join(' · ') || 'No contact details stored'}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          <button className="btn-ghost !px-3 !py-1.5" onClick={() => setEdit(!edit)}>Edit</button>
-          <button className="btn-ghost !px-3 !py-1.5" onClick={resetPw}>Reset password</button>
-          {!isMe && <button className="btn-ghost !px-3 !py-1.5" onClick={toggleDisabled}>{u.disabled ? 'Enable' : 'Disable'}</button>}
+          <Button variant="outline" className="!px-3 !py-1.5" onClick={() => setEdit(!edit)}>Edit</Button>
+          <Button variant="outline" className="!px-3 !py-1.5" onClick={resetPw}>Reset password</Button>
+          {!isMe && <Button variant="outline" className="!px-3 !py-1.5" onClick={toggleDisabled}>{u.disabled ? 'Enable' : 'Disable'}</Button>}
         </div>
       </div>
       {edit && (
@@ -201,7 +203,7 @@ function UserRow({ u, me, onChanged, setMsg }) {
             <select className="input mt-1" value={role} disabled={isMe} onChange={(e) => { setRole(e.target.value); setArea(null) }}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           </label>
           {role !== 'admin' && <div><span className="text-sm font-medium">Works at (leave unchanged to keep the current one)</span><div className="mt-1"><AreaPicker kind={KIND[role]} value={area} onChange={setArea} /></div></div>}
-          <div className="flex gap-2"><button className="btn !py-2" onClick={saveEdit}>Save</button><button className="btn-ghost !py-2" onClick={() => setEdit(false)}>Cancel</button></div>
+          <div className="flex gap-2"><Button className=" !py-2" onClick={saveEdit}>Save</Button><Button variant="outline" className="!py-2" onClick={() => setEdit(false)}>Cancel</Button></div>
         </div>
       )}
     </li>
@@ -241,7 +243,7 @@ export default function Users() {
       <h2 className="mt-8 text-lg font-semibold">People</h2>
       <Msg msg={msg} />
       <div className="mt-2 flex flex-wrap gap-3">
-        <input className="input w-auto flex-1" placeholder="Search name, phone or email" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} />
+        <Input className="w-auto flex-1" placeholder="Search name, phone or email" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} />
         <select className="input w-auto" value={role} onChange={(e) => { setRole(e.target.value); setPage(0) }} aria-label="Role"><option value="">All roles</option>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>
       {users === null ? <p className="mt-4 text-slate-500">Loading…</p> : users.length === 0 ? <p className="mt-4 text-slate-600">No users match.</p> : (
@@ -250,8 +252,8 @@ export default function Users() {
             {users.slice(0, PAGE).map((u) => <UserRow key={u.id} u={u} me={session?.user.id} onChanged={load} setMsg={setMsg} />)}
           </ul>
           <div className="mt-3 flex gap-2">
-            <button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-            <button className="btn-ghost" disabled={users.length <= PAGE} onClick={() => setPage(page + 1)}>Next</button>
+            <Button variant="outline"  disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+            <Button variant="outline"  disabled={users.length <= PAGE} onClick={() => setPage(page + 1)}>Next</Button>
           </div>
         </>
       )}

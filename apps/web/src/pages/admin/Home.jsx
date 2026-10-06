@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
@@ -78,7 +79,7 @@ export default function AdminHome() {
       {error && (
         <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
           <p className="font-semibold">{friendlyError(error, 'load this page')}</p>
-          <button className="btn-ghost mt-3" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+          <Button variant="outline" className="mt-3" onClick={() => setAttempt((a) => a + 1)}>Try again</Button>
         </div>
       )}
 
@@ -106,7 +107,7 @@ export default function AdminHome() {
 
       <Card className="mt-6" title="Elections"
         subtitle="Open an election to work down through its states, local governments, wards and polling units."
-        actions={<Link to="/admin/elections" className="btn-ghost !px-4 !py-2 text-sm">Manage elections</Link>}>
+        actions={<Button variant="outline" asChild className="!px-4 !py-2 text-sm"><Link to="/admin/elections" className="!px-4 !py-2 text-sm">Manage elections</Link></Button>}>
         {elections.length === 0 ? (
           <p className="text-slate-600">No elections yet. <Link className="underline" to="/admin/elections">Create one</Link>.</p>
         ) : (

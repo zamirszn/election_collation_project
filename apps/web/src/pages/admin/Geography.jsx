@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -258,9 +260,9 @@ export default function Geography() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {!adding && (
-          <button className="btn" onClick={() => setAdding({ name: '', pu_code: '', registered_voters: '' })}>
+          <Button  onClick={() => setAdding({ name: '', pu_code: '', registered_voters: '' })}>
             Add {level.singular}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -273,24 +275,24 @@ export default function Geography() {
           {depth === 3 && (
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-sm font-medium">Code
-                <input className="input mt-1 font-mono" value={adding.pu_code} onChange={set('pu_code')} placeholder="06-01-01-001" required />
+                <Input className="mt-1 font-mono" value={adding.pu_code} onChange={set('pu_code')} placeholder="06-01-01-001" required />
               </label>
               <label className="block text-sm font-medium">Name
-                <input className="input mt-1" value={adding.name} onChange={set('name')} required />
+                <Input className="mt-1" value={adding.name} onChange={set('name')} required />
               </label>
               <label className="block text-sm font-medium">Registered voters
-                <input className="input mt-1" inputMode="numeric" pattern="[0-9]*" value={adding.registered_voters} onChange={set('registered_voters')} placeholder="leave blank if unknown" />
+                <Input className="mt-1" inputMode="numeric" pattern="[0-9]*" value={adding.registered_voters} onChange={set('registered_voters')} placeholder="leave blank if unknown" />
               </label>
             </div>
           )}
           {depth < 3 && (
             <label className="block text-sm font-medium">Name
-              <input name="name" className="input mt-1" value={adding.name} onChange={set('name')} required autoFocus />
+              <Input name="name" className="mt-1" value={adding.name} onChange={set('name')} required autoFocus />
             </label>
           )}
           <div className="flex gap-2">
-            <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-            <button type="button" className="btn-ghost" onClick={() => setAdding(null)}>Cancel</button>
+            <Button  disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" variant="outline"  onClick={() => setAdding(null)}>Cancel</Button>
           </div>
         </form>
       )}
@@ -317,16 +319,16 @@ export default function Geography() {
                         else saveName(row, String(f.get('name')))
                       }}>
                       <label className="block text-sm font-medium">Name
-                        <input name="name" defaultValue={row.name} className="input mt-1" required autoFocus />
+                        <Input name="name" defaultValue={row.name} className="mt-1" required autoFocus />
                       </label>
                       {depth === 3 && (
                         <label className="block text-sm font-medium">Registered voters
-                          <input name="registered_voters" defaultValue={row.registered_voters ?? ''} className="input mt-1"
+                          <Input name="registered_voters" defaultValue={row.registered_voters ?? ''} className="mt-1"
                             inputMode="numeric" pattern="[0-9]*" placeholder="unknown" />
                         </label>
                       )}
-                      <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-                      <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+                      <Button  disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+                      <Button type="button" variant="outline"  onClick={() => setEditing(null)}>Cancel</Button>
                     </form>
                   ) : (
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -349,9 +351,9 @@ export default function Geography() {
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-2">
-                        {openable && <button className="btn-ghost" onClick={() => descend(row)}>Open</button>}
-                        <button className="btn-ghost" onClick={() => { setMsg(null); setEditing(row.id) }}>Rename</button>
-                        <button className="btn-ghost text-red-700" onClick={() => remove(row)}>Delete</button>
+                        {openable && <Button variant="outline"  onClick={() => descend(row)}>Open</Button>}
+                        <Button variant="outline"  onClick={() => { setMsg(null); setEditing(row.id) }}>Rename</Button>
+                        <Button variant="outline" className="text-red-700" onClick={() => remove(row)}>Delete</Button>
                       </div>
                     </div>
                   )}

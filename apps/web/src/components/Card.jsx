@@ -1,41 +1,35 @@
 import { Link } from 'react-router-dom'
-
-// The two shapes every dashboard page is built from. Kept here rather than in each page so the
-// console's cards cannot drift apart — the same radius, the same border, the same heading scale.
+import { Card as UiCard, CardHeader, CardTitle, CardDescription, CardContent } from './ui/card'
+import { cn } from './ui/utils'
 
 export default function Card({ title, subtitle, actions, children, className = '', as: Tag = 'section' }) {
   return (
-    <Tag className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+    <UiCard as={Tag} className={cn('overflow-hidden', className)}>
       {(title || subtitle || actions) && (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <CardHeader className="flex-row items-start justify-between gap-4 space-y-0 border-b border-slate-100 bg-slate-50/60">
           <div className="min-w-0">
-            {title && <h2 className="font-display text-base font-bold text-slate-900">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+            {title && <CardTitle>{title}</CardTitle>}
+            {subtitle && <CardDescription className="mt-1">{subtitle}</CardDescription>}
           </div>
           {actions && <div className="shrink-0">{actions}</div>}
-        </div>
+        </CardHeader>
       )}
-      {children}
-    </Tag>
+      {title || subtitle || actions ? <CardContent className="pt-5">{children}</CardContent> : children}
+    </UiCard>
   )
 }
 
-// A headline number. When it is given a `to` it becomes a link, with a chevron that is always
-// visible — a hover-only affordance is invisible on the phones these screens get used from.
 export function StatTile({ label, value, to, hint, accent = false }) {
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className={`block font-display text-3xl font-extrabold tabular-nums leading-none ${accent ? 'text-ng-dark' : 'text-slate-900'}`}>{value}</span>
-        <span className="mt-1.5 block text-sm font-medium text-slate-700">{label}</span>
-        {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
+        <span className={cn('block font-display text-3xl font-bold tabular-nums leading-none', accent ? 'text-ng-dark' : 'text-slate-950')}>{value}</span>
+        <span className="mt-2 block text-sm font-semibold text-slate-700">{label}</span>
+        {hint && <span className="mt-1 block text-xs leading-relaxed text-slate-500">{hint}</span>}
       </span>
-      {to && <span aria-hidden="true" className="shrink-0 self-center text-slate-400">›</span>}
+      {to && <span aria-hidden="true" className="mt-1 shrink-0 text-lg text-slate-400">→</span>}
     </>
   )
-
-  const cls = 'flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm'
-  return to
-    ? <Link to={to} className={`${cls} hover:border-ng/40 hover:bg-slate-50 focus-visible:bg-slate-50`}>{body}</Link>
-    : <div className={cls}>{body}</div>
+  const cls = 'group flex min-h-28 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-ng/30 hover:shadow-md'
+  return to ? <Link to={to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>
 }

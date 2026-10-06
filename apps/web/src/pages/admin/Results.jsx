@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import { Link } from 'react-router-dom'
 import Layout from '../../components/Layout'
 import AdminPage from './AdminPage'
@@ -62,7 +63,7 @@ export default function Results() {
           <p className="mt-1 text-slate-600">
             Create one first, then agents can start sending in results from the polling units it covers.
           </p>
-          <Link to="/admin/elections" className="btn mt-4 inline-block">Create an election</Link>
+          <Button variant="default" asChild className="mt-4 inline-block"><Link to="/admin/elections" className="mt-4 inline-block">Create an election</Link></Button>
         </div>
       )}
 

@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fmt, loadScopeForForm, scopeSummary } from '../../lib/areas'
@@ -85,18 +87,18 @@ export default function Elections() {
   return (
     <AdminPage title="Elections">
       <Msg msg={msg} />
-      {!form && <button className="btn mt-3" onClick={() => setForm(BLANK)}>New election</button>}
+      {!form && <Button className=" mt-3" onClick={() => setForm(BLANK)}>New election</Button>}
 
       {form && (
         <form onSubmit={save} className="mt-3 space-y-3 rounded-xl border border-slate-200 p-4">
           <h2 className="font-semibold">{form.id ? 'Edit election' : 'New election'}</h2>
-          <label className="block text-sm font-medium">Name<input className="input mt-1" value={form.name} onChange={set('name')} required placeholder="e.g. Lagos Governorship 2027" /></label>
+          <label className="block text-sm font-medium">Name<Input className="mt-1" value={form.name} onChange={set('name')} required placeholder="e.g. Lagos Governorship 2027" /></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">Type
-              <input className="input mt-1" list="election-types" value={form.election_type ?? ''} onChange={set('election_type')} />
+              <Input className="mt-1" list="election-types" value={form.election_type ?? ''} onChange={set('election_type')} />
               <datalist id="election-types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
             </label>
-            <label className="block text-sm font-medium">Date<input type="date" className="input mt-1" value={form.election_date ?? ''} onChange={set('election_date')} /></label>
+            <label className="block text-sm font-medium">Date<Input type="date" className="mt-1" value={form.election_date ?? ''} onChange={set('election_date')} /></label>
           </div>
           <label className="block text-sm font-medium">Public polling unit pages show
             <select className="input mt-1" value={form.public_pu_detail} onChange={set('public_pu_detail')}>
@@ -109,7 +111,7 @@ export default function Elections() {
             <p className="mb-2 mt-1 text-sm font-normal text-slate-600">By-elections and re-runs usually cover only part of the country. Leave it as “Every polling unit” for a general election.</p>
             <ScopePicker value={form.scope} onChange={(scope) => setForm((f) => ({ ...f, scope }))} />
           </div>
-          <div className="flex gap-2"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn-ghost" onClick={() => setForm(null)}>Cancel</button></div>
+          <div className="flex gap-2"><Button  disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button><Button type="button" variant="outline"  onClick={() => setForm(null)}>Cancel</Button></div>
         </form>
       )}
 
@@ -131,8 +133,8 @@ export default function Elections() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button className={e.is_locked ? 'btn-ghost' : 'btn'} onClick={() => setLock(e, !e.is_locked)}>{e.is_locked ? 'Unlock election' : 'Lock election'}</button>
-                  <button className="btn-ghost" onClick={() => edit(e)}>Edit</button>
-                  <button className="btn-ghost" onClick={() => remove(e)}>Delete</button>
+                  <Button variant="outline"  onClick={() => edit(e)}>Edit</Button>
+                  <Button variant="outline"  onClick={() => remove(e)}>Delete</Button>
                 </div>
               </li>
             )

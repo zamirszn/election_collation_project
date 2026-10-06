@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { friendlyError } from '../../lib/messages'
@@ -58,14 +60,14 @@ export default function Parties() {
     <AdminPage title="Parties">
       <p className="text-sm text-slate-600">Parties appear on every agent's result form and on the public dashboard. Add all parties before agents start submitting.</p>
       <Msg msg={msg} />
-      {!form && <button className="btn mt-3" onClick={() => setForm(BLANK)}>Add party</button>}
+      {!form && <Button className=" mt-3" onClick={() => setForm(BLANK)}>Add party</Button>}
 
       {form && (
         <form onSubmit={save} className="mt-3 space-y-3 rounded-xl border border-slate-200 p-4">
           <h2 className="font-semibold">{form.id ? `Edit ${form.acronym}` : 'Add party'}</h2>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-sm font-medium">Acronym<input className="input mt-1 uppercase" value={form.acronym} onChange={set('acronym')} required maxLength={12} /></label>
-            <label className="block text-sm font-medium sm:col-span-2">Full name<input className="input mt-1" value={form.name} onChange={set('name')} required /></label>
+            <label className="block text-sm font-medium">Acronym<Input className="mt-1 uppercase" value={form.acronym} onChange={set('acronym')} required maxLength={12} /></label>
+            <label className="block text-sm font-medium sm:col-span-2">Full name<Input className="mt-1" value={form.name} onChange={set('name')} required /></label>
           </div>
           <div className="flex flex-wrap items-end gap-4">
             <label className="block text-sm font-medium">Colour<input type="color" className="mt-1 block h-12 w-20 rounded-lg border border-slate-300" value={form.color || '#64748b'} onChange={set('color')} /></label>
@@ -75,7 +77,7 @@ export default function Parties() {
             <span className="flex items-center gap-2 text-sm text-slate-600"><Badge p={{ ...form, acronym: form.acronym || '?' }} />Preview{form.logo_url && <button type="button" className="underline" onClick={() => setForm((f) => ({ ...f, logo_url: '' }))}>Remove logo</button>}</span>
           </div>
           <p className="text-xs text-slate-500">PNG, JPEG or WebP, up to 512 KB.</p>
-          <div className="flex gap-2"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn-ghost" onClick={() => setForm(null)}>Cancel</button></div>
+          <div className="flex gap-2"><Button  disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button><Button type="button" variant="outline"  onClick={() => setForm(null)}>Cancel</Button></div>
         </form>
       )}
 
@@ -84,7 +86,7 @@ export default function Parties() {
           {rows.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <span className="flex items-center gap-3"><Badge p={p} /><span><span className="block font-semibold">{p.acronym}</span><span className="text-sm text-slate-600">{p.name}</span></span></span>
-              <span className="flex gap-2"><button className="btn-ghost" onClick={() => { setMsg(null); setForm({ ...p, logo_url: p.logo_url ?? '' }) }}>Edit</button><button className="btn-ghost" onClick={() => remove(p)}>Delete</button></span>
+              <span className="flex gap-2"><Button variant="outline"  onClick={() => { setMsg(null); setForm({ ...p, logo_url: p.logo_url ?? '' }) }}>Edit</Button><Button variant="outline"  onClick={() => remove(p)}>Delete</Button></span>
             </li>
           ))}
         </ul>

@@ -1,3 +1,4 @@
+import { Input } from './ui/input'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -61,7 +62,7 @@ export default function ScopePicker({ value, onChange }) {
       ) : (
         <>
           <div className="relative mt-2">
-            <input className="input" placeholder={`Search ${noun}s to add…`} value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input  placeholder={`Search ${noun}s to add…`} value={q} onChange={(e) => setQ(e.target.value)} />
             {opts.length > 0 && (
               <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
                 {opts.map((o) => (

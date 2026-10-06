@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toCsv, downloadCsv } from '../../lib/csv'
@@ -50,7 +51,7 @@ export default function Export() {
           <select className="input mt-1" value={eid} onChange={(e) => setEid(e.target.value)}>{elections.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={missing} onChange={(e) => setMissing(e.target.checked)} /> Also list polling units that have not reported (status "not_reported")</label>
-        <button className="btn" onClick={run} disabled={busy || !eid}>{busy ? `Preparing… ${fmt(count)} rows` : 'Download CSV'}</button>
+        <Button  onClick={run} disabled={busy || !eid}>{busy ? `Preparing… ${fmt(count)} rows` : 'Download CSV'}</Button>
         <Msg msg={msg} />
       </div>
     </AdminPage>
