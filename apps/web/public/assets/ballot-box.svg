@@ -25,5 +25,5 @@
   </g>
   <!-- seal -->
   <rect x="104" y="238" width="88" height="22" rx="4" fill="#fff" stroke="#008751" stroke-width="2"/>
-  <text x="148" y="253" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="10" font-weight="700" fill="#006b40">SEALED</text>
+  <text x="148" y="253" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="10" font-weight="700" fill="#006b40">SEALED</text>
 </svg>

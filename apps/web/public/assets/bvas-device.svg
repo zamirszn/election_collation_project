@@ -7,7 +7,7 @@
   <rect x="108" y="56" width="144" height="224" rx="16" fill="#fff"/>
   <rect x="108" y="56" width="144" height="34" rx="16" fill="#008751"/>
   <rect x="108" y="74" width="144" height="16" fill="#008751"/>
-  <text x="180" y="79" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="12" font-weight="700" fill="#fff">ACCREDITATION</text>
+  <text x="180" y="79" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="12" font-weight="700" fill="#fff">ACCREDITATION</text>
   <g fill="none" stroke="#008751" stroke-width="3" stroke-linecap="round">
     <path d="M150 190c0-18 13-32 30-32s30 14 30 32"/>
     <path d="M158 196c0-13 9-22 22-22s22 9 22 22v14"/>
@@ -27,7 +27,7 @@
     <rect x="214" y="320" width="130" height="82" rx="10" fill="#fff" stroke="#94a3b8" stroke-width="2"/>
     <rect x="214" y="320" width="130" height="22" rx="10" fill="#008751"/>
     <rect x="214" y="332" width="130" height="10" fill="#008751"/>
-    <text x="224" y="336" font-family="Montserrat, Arial, sans-serif" font-size="8.5" font-weight="700" fill="#fff">PERMANENT VOTER'S CARD</text>
+    <text x="224" y="336" font-family="Poppins, Arial, sans-serif" font-size="8.5" font-weight="700" fill="#fff">PERMANENT VOTER'S CARD</text>
     <rect x="224" y="352" width="30" height="36" rx="3" fill="#e2e8f0"/>
     <circle cx="239" cy="364" r="6" fill="#94a3b8"/><path d="M229 386c0-8 4-12 10-12s10 4 10 12z" fill="#94a3b8"/>
     <rect x="264" y="354" width="68" height="5" rx="2.5" fill="#cbd5e1"/><rect x="264" y="366" width="52" height="5" rx="2.5" fill="#cbd5e1"/>
