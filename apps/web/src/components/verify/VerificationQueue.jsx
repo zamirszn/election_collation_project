@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { statusOf } from '../../lib/status'
+import { SEVERITY_LABEL, SEVERITY_TEXT, worstSeverity } from '../../lib/incidents'
 import WardPicker from '../admin/WardPicker'
 
 // The queue of polling units waiting to be verified: one row each, its status, and a link into the one
@@ -34,6 +35,7 @@ export default function VerificationQueue({ base = '/officer', requireWard = fal
   const [wardId, setWardId] = useState('') // '' is "every ward in scope", or "none chosen yet" in the console
   const [pus, setPus] = useState([])
   const [results, setResults] = useState({})
+  const [incidents, setIncidents] = useState({}) // polling unit id -> { count, worst }
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(true)
@@ -90,20 +92,41 @@ export default function VerificationQueue({ base = '/officer', requireWard = fal
 
   useEffect(() => { loadResults() }, [loadResults])
 
+  // Which polling units had something happen at them, so the queue can say so on the row rather than
+  // making an officer open every unit to find out. This is the officer's side of the marker in the
+  // console's ward table: an officer cannot reach `/admin/*` at all (App.jsx:29), so their own queue is
+  // the only list of polling units they have, and it has to carry this.
+  //
+  // One query for the election, narrowed on screen rather than in the request: RLS already limits the
+  // rows to units in scope, and an election's incidents are a small list next to its units.
+  const loadIncidents = useCallback(async () => {
+    if (!eid) return
+    const { data } = await supabase.from('incidents').select('polling_unit_id,severity').eq('election_id', eid)
+    const byUnit = {}
+    for (const i of data ?? []) (byUnit[i.polling_unit_id] ??= []).push(i)
+    setIncidents(Object.fromEntries(Object.entries(byUnit).map(([id, list]) => [id, { count: list.length, worst: worstSeverity(list) }])))
+  }, [eid])
+
+  useEffect(() => { loadIncidents() }, [loadIncidents])
+
   // Live updates as agents submit. The channel stays keyed on the election because a Realtime filter
-  // compares one column for equality — narrowing to a ward is the fetch above's job.
+  // compares one column for equality — narrowing to a ward is the fetch above's job. Incidents ride the
+  // same channel: a report filed while an officer is looking at the queue is exactly the thing that
+  // should not wait up to twenty seconds.
   useEffect(() => {
     if (!eid) return
     const ch = supabase.channel(`officer-results-${eid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'results', filter: `election_id=eq.${eid}` }, loadResults)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'incidents', filter: `election_id=eq.${eid}` }, loadIncidents)
       .subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [eid, loadResults])
+  }, [eid, loadResults, loadIncidents])
 
-  const rows = useMemo(() => pus.map((p) => ({ ...p, result: results[p.id], st: statusOf(results[p.id]) })), [pus, results])
+  const rows = useMemo(() => pus.map((p) => ({ ...p, result: results[p.id], st: statusOf(results[p.id]), incident: incidents[p.id] })), [pus, results, incidents])
   const counts = useMemo(() => rows.reduce((c, r) => ({ ...c, [r.st.key]: (c[r.st.key] || 0) + 1 }), {}), [rows])
   const shown = rows.filter((r) => (filter === 'all' || r.st.key === filter) && (!q || `${r.name} ${r.pu_code}`.toLowerCase().includes(q.toLowerCase())))
   const reported = rows.length - (counts.none || 0)
+  const withIncidents = rows.filter((r) => r.incident).length
 
   return (
     <div>
@@ -152,7 +175,8 @@ export default function VerificationQueue({ base = '/officer', requireWard = fal
         </p>
       ) : (
         <>
-          <p className="mt-4 text-sm text-slate-600">{reported} of {rows.length} polling units reported · {counts.verified || 0} verified · {counts.flagged || 0} flagged</p>
+          <p className="mt-4 text-sm text-slate-600">{reported} of {rows.length} polling units reported · {counts.verified || 0} verified · {counts.flagged || 0} flagged
+            {withIncidents > 0 && ` · ${withIncidents} with incidents`}</p>
           <div className="mt-2 h-2 rounded bg-slate-100"><div className="h-2 rounded bg-ng" style={{ width: `${rows.length ? ((counts.verified || 0) / rows.length) * 100 : 0}%` }} /></div>
 
           <div className="mt-4 flex flex-wrap gap-2">
@@ -171,7 +195,19 @@ export default function VerificationQueue({ base = '/officer', requireWard = fal
                 <li key={r.id}>
                   <Link to={`${base}/pu/${r.id}?e=${eid}`} className="flex items-center justify-between gap-3 p-4 hover:bg-slate-50">
                     <span>
-                      <span className="block font-medium">{r.name}</span>
+                      <span className="block font-medium">
+                        {r.name}
+                        {/* Colour carries the severity, the glyph carries the presence, and the count
+                            says how many. Nothing here is a photograph or a claim — a queue is not the
+                            place to publish what somebody alleged. */}
+                        {r.incident && (
+                          <span className={`ml-2 inline-flex items-center gap-1 text-xs font-semibold ${SEVERITY_TEXT[r.incident.worst]}`}>
+                            <span aria-hidden="true">⚠</span>
+                            <span className="sr-only">{SEVERITY_LABEL[r.incident.worst]} incident reported:</span>
+                            {r.incident.count}
+                          </span>
+                        )}
+                      </span>
                       <span className="text-sm text-slate-600">{r.pu_code} · {r.wards?.name}{r.result && ` · ${r.result.total_votes_cast} votes cast`}</span>
                     </span>
                     <span className={`shrink-0 rounded-full px-3 py-1 text-sm ${r.st.tone}`}>{r.st.label}</span>

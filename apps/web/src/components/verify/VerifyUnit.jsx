@@ -2,6 +2,7 @@ import { Button } from '../ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import ZoomImage from '../ZoomImage'
+import IncidentSection from '../incidents/IncidentSection'
 import { supabase } from '../../lib/supabase'
 import { statusOf } from '../../lib/status'
 
@@ -190,6 +191,12 @@ export default function VerifyUnit({ base = '/officer', headingLevel = 'h1' }) {
           <p className="mt-3 text-xs text-slate-500">Verify only after comparing every figure with the photo. If the agent edits the result while you are reviewing, you will be asked to reload before verifying.</p>
         </div>
       )}
+
+      {/* Outside the `result &&` block on purpose: an incident can be filed before any result exists —
+          a ballot box snatched in the morning is not waiting for anybody's figures — so this section
+          has to render on a unit where nothing has been submitted yet. It is the only place an officer
+          (who cannot reach `/admin/*`, App.jsx:29) sees and acts on incidents for a polling unit. */}
+      <IncidentSection electionId={eid} pollingUnitId={Number(puId)} puCode={pu?.pu_code} headingLevel={headingLevel} />
     </div>
   )
 }

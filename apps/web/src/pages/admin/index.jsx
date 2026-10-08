@@ -14,6 +14,7 @@ import PuResult from './PuResult'
 import WardGrid from './WardGrid'
 import Verify from './Verify'
 import VerifyOne from './VerifyUnit'
+import Incidents from './Incidents'
 import ImportWorkbook from './ImportWorkbook'
 import Geography from './Geography'
 
@@ -53,6 +54,11 @@ export default function AdminRoutes() {
           queue builds so the two screens stay the same screen. */}
       <Route path="verify" element={<Verify />} />
       <Route path="verify/pu/:puId" element={<VerifyOne />} />
+
+      {/* What happened at polling units while the election was on. Console-only: an incident is an
+          unreviewed claim in somebody's own words and the public pages say nothing about them, the
+          same as they say nothing about flagged results. */}
+      <Route path="incidents" element={<Incidents />} />
 
       <Route path="import" element={<ImportWorkbook />} />
 

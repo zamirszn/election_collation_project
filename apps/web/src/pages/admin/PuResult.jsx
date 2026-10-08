@@ -3,6 +3,7 @@ import AdminPage from './AdminPage'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import PartyTotals from '../../components/admin/PartyTotals'
 import ZoomImage from '../../components/ZoomImage'
+import IncidentSection from '../../components/incidents/IncidentSection'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
 import { fmt } from '../../lib/areas'
@@ -184,6 +185,11 @@ export default function PuResult() {
               </div>
             )}
           </section>
+
+          {/* The console's copy of the unit page. It renders the same section the officer's screen
+              does, so an administrator and a ward officer looking at one polling unit see the same
+              incidents and can do the same things about them. */}
+          <IncidentSection electionId={eid} pollingUnitId={pid} puCode={pu.pu_code} />
         </>
       )}
     </AdminPage>

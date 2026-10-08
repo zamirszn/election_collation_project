@@ -12,23 +12,35 @@ import { supabase } from '../../lib/supabase'
 import { toCsv, downloadCsv } from '../../lib/csv'
 import { fmt } from '../../lib/areas'
 import { partyTotals } from '../../lib/resultLevels'
+import { worstSeverity } from '../../lib/incidents'
 
 const PAGE = 100
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 async function loadWard(eid, wid) {
-  const [grid, fig, parties, election, totals] = await Promise.all([
+  const [grid, fig, parties, election, totals, inc] = await Promise.all([
     supabase.rpc('ward_results', { p_election: eid, p_ward: wid }),
     supabase.from('ward_figures').select('*').eq('election_id', eid).eq('ward_id', wid).maybeSingle(),
     supabase.from('parties').select('*').order('acronym'),
     supabase.from('elections').select('id,name,is_locked').eq('id', eid).maybeSingle(),
     supabase.from('ward_totals').select('*').eq('election_id', eid).eq('ward_id', wid),
+    // Which units in this ward had something happen at them, so the table answers "did anything happen
+    // here" without opening a hundred rows. RLS narrows this to units the reader may see.
+    supabase.from('incidents').select('polling_unit_id,severity').eq('election_id', eid),
   ])
-  const failed = [grid, fig, parties, election, totals].find((r) => r.error)
+  const failed = [grid, fig, parties, election, totals, inc].find((r) => r.error)
   if (failed) throw new Error(failed.error.message)
+
+  // Grouped per unit rather than counted per unit, because the marker is coloured by the worst report
+  // and a unit with one critical report among three minor ones must not read as minor.
+  const byUnit = {}
+  for (const i of inc.data ?? []) (byUnit[i.polling_unit_id] ??= []).push(i)
+  const incidentCounts = Object.fromEntries(
+    Object.entries(byUnit).map(([id, list]) => [id, { count: list.length, worst: worstSeverity(list) }]))
+
   return {
     rows: grid.data ?? [], figures: fig.data, totalsRows: totals.data ?? [],
-    parties: parties.data ?? [], election: election.data,
+    parties: parties.data ?? [], election: election.data, incidentCounts,
   }
 }
 
@@ -137,7 +149,8 @@ export default function WardGrid() {
 
           <div className="mt-3">
             <WardResultsGrid rows={filtered} visible={shown} offset={(page - 1) * PAGE} parties={data.parties}
-              unitPath={(r) => `/admin/results/${eid}/pu/${r.polling_unit_id}`} />
+              unitPath={(r) => `/admin/results/${eid}/pu/${r.polling_unit_id}`}
+              incidentCounts={data.incidentCounts} />
           </div>
 
           {pageCount > 1 && (

@@ -2,10 +2,21 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import { useAuth } from './useAuth'
 import { supabase } from '../lib/supabase'
 import { enqueue, listQueue, removeItem } from '../lib/queue'
-import { sendSubmission, isPermanent } from '../lib/submit'
+import { sendSubmission, sendIncident, isPermanent } from '../lib/submit'
 import { friendlyError } from '../lib/messages'
 
 const Ctx = createContext(null)
+
+// What a queued item is. Results are keyed per election because an agent files exactly one per polling
+// unit; an incident is keyed per incident, because a unit can have several on the same day.
+//
+// `kind` is absent on every item already sitting in an agent's IndexedDB from the installed PWA, which
+// is why it defaults to 'result' everywhere it is read — the alternative is an agent mid-election
+// opening the app to find their unsent results in a queue that no longer knows what they are.
+const kindOf = (item) => item.kind ?? 'result'
+const queueId = (item, userId) => (kindOf(item) === 'incident'
+  ? `${userId}:incident:${item.clientRef}`
+  : `${userId}:${item.electionId}`)
 
 export function SyncProvider({ children }) {
   const { profile } = useAuth()
@@ -37,8 +48,11 @@ export function SyncProvider({ children }) {
       if (!puCode.current) return outcomes
       const queued = (await listQueue()).filter((i) => i.userId === profile.id && i.state !== 'failed')
       for (const item of queued) {
+        const isIncident = kindOf(item) === 'incident'
         try {
-          const resultId = await sendSubmission(item, puCode.current)
+          const resultId = isIncident
+            ? await sendIncident(item, puCode.current)
+            : await sendSubmission(item, puCode.current)
           await removeItem(item.id)
           sent++
           outcomes[item.id] = { status: 'sent', resultId, at: new Date().toISOString() }
@@ -46,7 +60,7 @@ export function SyncProvider({ children }) {
           // The text that reaches an agent is a sentence, not the database's own words. The raw
           // message still goes to the console for anyone debugging the device.
           console.error('submission failed', e)
-          const message = friendlyError(e, 'send your results')
+          const message = friendlyError(e, isIncident ? 'send your incident report' : 'send your results')
           if (isPermanent(e)) {
             await enqueue({ ...item, state: 'failed', error: message, errorCode: e?.code ?? null })
             outcomes[item.id] = { status: 'failed', error: message }
@@ -64,10 +78,11 @@ export function SyncProvider({ children }) {
   }, [profile, refresh])
 
   const submit = useCallback(async (item) => {
-    await enqueue({ ...item, userId: profile.id, id: `${profile.id}:${item.electionId}`, state: 'pending', createdAt: Date.now() })
+    const id = queueId(item, profile.id)
+    await enqueue({ ...item, userId: profile.id, id, state: 'pending', createdAt: Date.now() })
     await refresh()
     const out = await sync()
-    return out[`${profile.id}:${item.electionId}`] ?? { status: 'queued' }
+    return out[id] ?? { status: 'queued' }
   }, [profile, sync, refresh])
 
   const discard = useCallback(async (id) => { await removeItem(id); await refresh() }, [refresh])

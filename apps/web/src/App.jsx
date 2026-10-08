@@ -7,6 +7,7 @@ const Area = lazy(() => import('./pages/public/Area'))
 const PuDetail = lazy(() => import('./pages/public/PuDetail'))
 const AgentHome = lazy(() => import('./pages/agent/Home'))
 const ResultForm = lazy(() => import('./pages/agent/ResultForm'))
+const AgentIncident = lazy(() => import('./pages/agent/Incident'))
 const OfficerHome = lazy(() => import('./pages/officer/Home'))
 const Verify = lazy(() => import('./pages/officer/Verify'))
 const AdminRoutes = lazy(() => import('./pages/admin'))
@@ -24,6 +25,11 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/agent" element={<ProtectedRoute roles={['agent']}><AgentHome /></ProtectedRoute>} />
       <Route path="/agent/results/:electionId" element={<ProtectedRoute roles={['agent']}><ResultForm /></ProtectedRoute>} />
+      {/* Reporting what happened at a polling unit, alongside reporting its figures. The two are
+          separate pages rather than one because they are separate acts: a figure is entered once and
+          can be corrected, and an incident is an event with a time and a photograph that may happen
+          before any figure exists. */}
+      <Route path="/agent/incident/:electionId" element={<ProtectedRoute roles={['agent']}><AgentIncident /></ProtectedRoute>} />
       <Route path="/officer" element={<ProtectedRoute roles={['ward_officer', 'lga_officer', 'admin']}><OfficerHome /></ProtectedRoute>} />
       <Route path="/officer/pu/:puId" element={<ProtectedRoute roles={['ward_officer', 'lga_officer', 'admin']}><Verify /></ProtectedRoute>} />
       <Route path="/admin/*" element={<ProtectedRoute roles={['admin']}><AdminRoutes /></ProtectedRoute>} />
