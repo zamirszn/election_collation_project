@@ -190,15 +190,6 @@ export default function ResultForm() {
   return (
     <Layout title={election.name}>
       <p className="mb-4 text-sm text-slate-600">{pu?.name} · {pu?.pu_code}</p>
-      {/* Offered on this page as well as on the dashboard, because this is where an agent is when they
-          notice the thing worth reporting: a figure missing from the sheet, a box that was tampered
-          with, a result the party agents would not sign. It sits above the locked-election notice
-          deliberately — an incident is reportable whether or not the figures can still be changed. */}
-      <p className="mb-4 text-sm">
-        <Link to={`/agent/incident/${eid}`} className="text-ng-dark underline">
-          Something went wrong at this polling unit? Report an incident
-        </Link>
-      </p>
       {locked && <p className="mb-4 rounded-lg bg-slate-100 p-3 text-sm">{election.is_locked ? 'This election is locked. Results can no longer be changed.' : 'These results are verified and can no longer be changed.'}</p>}
       {existing?.status === 'flagged' && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">Your officer asked for a correction: {existing.flag_reason || 'please check your figures against the sheet.'}</p>}
       {outcome?.status === 'failed' && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">Not sent: {outcome.error}</p>}
@@ -255,19 +246,30 @@ export default function ResultForm() {
       {existing?.result_images?.length > 0 && <p className="mb-2 text-sm text-slate-600">{existing.result_images.length} photo(s) already uploaded. Add more only if needed.</p>}
       <ImageUploader images={images} onChange={setImages} disabled={locked} />
 
-      {!locked && (
-        <div className="mt-8">
-          <Button className=" w-full" disabled={!canSend} onClick={send}>{sending ? 'Submitting…' : existing ? 'Submit corrected results' : 'Submit results'}</Button>
-          {slow && (
-            <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              <p className="font-semibold">Still sending — you can leave this page.</p>
-              <p className="mt-1">The result and its photos are saved on this phone and will go by themselves as soon as there is network.</p>
-              <Link to="/agent" className="mt-2 inline-block underline">Back to my polling unit</Link>
-            </div>
+      {/* Green to send the figures, red to report an incident, side by side. The incident form is on
+          its own page: an agent who reports something does not lose the figures typed above, and
+          the two jobs are not on one screen to be confused. Reporting stays available when the
+          result is locked, so with nothing to submit the red button simply takes the whole row. */}
+      <div className="mt-8">
+        <div className="flex gap-3">
+          {!locked && (
+            <Button size="lg" className="flex-1 font-semibold" disabled={!canSend} onClick={send}>
+              {sending ? 'Submitting…' : existing ? 'Submit corrected results' : 'Submit results'}
+            </Button>
           )}
-          {!canSend && !sending && <p className="mt-2 text-sm text-slate-500">{v.missing ? 'Fill in every number, including 0 where a party got no votes.' : !hasSheet ? 'Add at least one photo of the result sheet.' : 'Fix the problems above to submit.'}</p>}
+          <Button variant="destructive" size="lg" asChild className="flex-1 font-semibold">
+            <Link to={`/agent/incident/${eid}`}><span aria-hidden="true">⚠</span> Report incident</Link>
+          </Button>
         </div>
-      )}
+        {!locked && slow && (
+          <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-semibold">Still sending — you can leave this page.</p>
+            <p className="mt-1">The result and its photos are saved on this phone and will go by themselves as soon as there is network.</p>
+            <Link to="/agent" className="mt-2 inline-block underline">Back to my polling unit</Link>
+          </div>
+        )}
+        {!locked && !canSend && !sending && <p className="mt-2 text-sm text-slate-500">{v.missing ? 'Fill in every number, including 0 where a party got no votes.' : !hasSheet ? 'Add at least one photo of the result sheet.' : 'Fix the problems above to submit.'}</p>}
+      </div>
       </>
       )}
     </Layout>
