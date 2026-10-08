@@ -5,7 +5,6 @@ import { Link, useParams } from 'react-router-dom'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
 import { QualityPanel } from '../../components/admin/Analytics'
-import ResultCharts from '../../components/admin/ResultCharts'
 import WardResultsGrid, { wardCsvRows } from '../../components/admin/WardResultsGrid'
 import PartyResults from '../../components/PartyResults'
 import AdminPage from './AdminPage'
@@ -111,11 +110,10 @@ export default function WardGrid() {
           <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
           <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
 
-          {/* Ordered by turnout, not by progress: every unit in a ward is either counted or not, so
-              "furthest behind" is meaningless here and the outliers are what matter. */}
-          <h2 className="mt-8 text-lg font-semibold">Turnout by polling unit</h2>
-          <ResultCharts rows={rows} nameKey="pu_name" unitLabel="polling units"
-            withProgress={false} order="turnout" />
+          {/* A "Turnout by polling unit" chart stood here. It was removed with the other charts across
+              the situation room: the table below already carries every figure it plotted, row by row,
+              and the numbers a reader needs are legible in the column they are printed in. The
+              component is still in the repo if the charts come back. */}
 
           <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
             <h2 className="text-lg font-semibold">Polling unit results</h2>

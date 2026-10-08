@@ -2,7 +2,11 @@ import { Link } from 'react-router-dom'
 import { statusOf } from '../../lib/status'
 import { fmt } from '../../lib/areas'
 
-// The ward grid: one ward, one row per polling unit, columns in the order the result sheet has them.
+// The results grid: one row per polling unit, columns in the order the result sheet has them.
+//
+// It renders one ward by default, and a whole election when the caller asks for it — the election
+// page passes `totals` and `wardColumn`, because a whole election is thousands of rows and cannot be
+// held in the browser to be summed or to have its ward named per row. See the two props below.
 //
 // Two things here are deliberate and easy to get wrong later:
 //
@@ -12,6 +16,12 @@ import { fmt } from '../../lib/areas'
 //   * The over-voting column is never summed into the footer. The sheet's own TOTAL row nets the
 //     signed check, so one over-voted unit among under-voted ones cancels out and vanishes. The
 //     footer reports how many units are over-voted instead, which cannot cancel.
+//
+// Props beyond the ward case, both optional and both no-ops when omitted:
+//   * `totals` — a footer computed by the database instead of from `rows`, in the exact shape
+//     `wardTotals()` returns plus `partyVotes` (acronym -> votes). Required as soon as `rows` is one
+//     page of many, or the footer would silently describe the page rather than the election.
+//   * `wardColumn` — adds the ward each unit belongs to, for a grid that spans more than one.
 const SN_W = 44
 const PU_W = 208
 
@@ -76,27 +86,30 @@ export function wardCsvRows(rows, parties) {
   return [head, ...body, foot]
 }
 
-export default function WardResultsGrid({ rows, visible, offset = 0, parties }) {
+export default function WardResultsGrid({ rows, visible, offset = 0, parties, totals, wardColumn = false, caption }) {
   // `rows` is everything the filter matched and is what the totals are computed from; `visible` is
   // the page actually rendered. Paging therefore never changes the total row — a page two of three
-  // still reports the whole ward.
+  // still reports the whole ward. When the caller passes `totals`, they are already the whole
+  // election's and neither of those is true of `rows`, which is one page.
   const shown = visible ?? rows
-  const t = wardTotals(rows)
-  const partyTotals = parties.map((p) =>
-    rows.filter(isCounted).reduce((s, r) => s + Number(r.party_votes?.[p.acronym] ?? 0), 0))
+  const t = totals ?? wardTotals(rows)
+  const partyTotals = parties.map((p) => (totals?.partyVotes
+    ? Number(totals.partyVotes[p.acronym] ?? 0)
+    : rows.filter(isCounted).reduce((s, r) => s + Number(r.party_votes?.[p.acronym] ?? 0), 0)))
 
   return (
     <div>
       <div className="max-h-[70vh] overflow-auto rounded-2xl border border-slate-200">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">
-            Results for every polling unit in this ward, one row each, with a total row
+            {caption ?? 'Results for every polling unit in this ward, one row each, with a total row'}
           </caption>
           <thead>
             <tr>
               <th scope="col" className={`${TH} sticky left-0 top-0 z-30`} style={{ width: SN_W, minWidth: SN_W }}>S/N</th>
               <th scope="col" className={`${TH} sticky top-0 z-30 shadow-[1px_0_0_0_#e2e8f0]`}
                 style={{ width: PU_W, minWidth: PU_W, left: SN_W }}>Polling unit</th>
+              {wardColumn && <th scope="col" className={`${TH} sticky top-0 z-10`}>Ward</th>}
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Registered voters</th>
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Accredited voters</th>
               {parties.map((p) => (
@@ -134,6 +147,9 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties }) 
                     <span className="block font-mono text-xs text-slate-500">{r.pu_code}</span>
                     <span className="mt-1 block"><Badge row={r} /></span>
                   </td>
+                  {wardColumn && (
+                    <td className={`border-b border-slate-200 px-3 py-2 whitespace-nowrap ${numClass}`}>{r.ward_name ?? '—'}</td>
+                  )}
                   <td className={`border-b border-slate-200 px-3 py-2 text-right tabular-nums ${numClass}`}>
                     {cellText(r.registered_voters)}
                   </td>
@@ -175,6 +191,7 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties }) 
                   {t.countedPus} of {t.totalPus} counted
                 </span>
               </td>
+              {wardColumn && <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3" />}
               <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3 py-2 text-right tabular-nums">{fmt(t.registered)}</td>
               <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3 py-2 text-right tabular-nums">{fmt(t.accredited)}</td>
               {partyTotals.map((v, i) => (
