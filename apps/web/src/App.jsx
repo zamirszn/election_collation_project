@@ -4,6 +4,8 @@ import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
 import Home from './pages/Home'
 const Area = lazy(() => import('./pages/public/Area'))
+const PublicResults = lazy(() => import('./pages/public/Results'))
+const PublicElectionResults = lazy(() => import('./pages/public/ElectionResults'))
 const PuDetail = lazy(() => import('./pages/public/PuDetail'))
 const AgentHome = lazy(() => import('./pages/agent/Home'))
 const ResultForm = lazy(() => import('./pages/agent/ResultForm'))
@@ -17,7 +19,9 @@ export default function App() {
     <Suspense fallback={<p className="p-6 text-slate-500">Loading…</p>}>
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/results" element={<Area level="national" />} />
+      <Route path="/results" element={<PublicResults />} />
+      <Route path="/results/:eid" element={<PublicElectionResults />} />
+      <Route path="/live/results" element={<Navigate to="/results" replace />} />
       <Route path="/state/:id" element={<Area level="state" />} />
       <Route path="/lga/:id" element={<Area level="lga" />} />
       <Route path="/ward/:id" element={<Area level="ward" />} />

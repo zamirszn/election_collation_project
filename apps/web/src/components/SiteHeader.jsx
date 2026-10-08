@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, homeForRole } from '../hooks/useAuth'
 import { Button } from './ui/button'
 
-const RESULTS_PATHS = /^\/(results|state|lga|ward|pu)(\/|$)/
+const RESULTS_PATHS = /^\/(results|live\/results|state|lga|ward|pu)(\/|$)/
 
 export default function SiteHeader() {
   const { session, profile, signOut } = useAuth()

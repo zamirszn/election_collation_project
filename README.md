@@ -349,3 +349,9 @@ Several people and agents change this repo, and the web app, mobile app and data
 3. **Handle conflicts carefully.** If a pull brings conflicts or changes to the same files, resolve them without discarding anyone else's work, and stop to ask if the intent is unclear.
 4. **Re-read this PRD after pulling.** It may have changed, and the latest version is the source of truth.
 5. **Check `supabase/` for new migrations after pulling** before touching code that depends on the database.
+
+## Public live pages
+
+The public site exposes read-only live pages at `/results` (also `/live/results`) and `/incidents` (also `/live/incidents`).
+
+Run `supabase/16_public_incidents.sql` after the incidents migrations (`13_incidents.sql` and `14_incidents_minimal_form.sql`) to publish only confirmed incidents. The underlying incidents table remains private to authenticated staff.

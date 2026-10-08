@@ -24,7 +24,7 @@ const TH = 'border-b border-slate-200 bg-slate-50 px-3 py-2 text-left align-bott
 const NUM = 'border-b border-slate-200 px-3 py-2 text-right tabular-nums'
 const FOOT = 'sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3 py-2 text-right tabular-nums'
 
-export default function ChildResultsGrid({ rows, parties, votesByChild, nameKey, childKey, nameLabel, extra, to, totals, caption }) {
+export default function ChildResultsGrid({ rows, parties, votesByChild, nameKey, childKey, nameLabel, extra, to, totals, caption, showOverVoting = true }) {
   const nav = useNavigate()
 
   return (
@@ -54,7 +54,7 @@ export default function ChildResultsGrid({ rows, parties, votesByChild, nameKey,
             <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Valid votes</th>
             <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Rejected votes</th>
             <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Total votes cast</th>
-            <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Over-voted units</th>
+            {showOverVoting && <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Over-voted units</th>}
           </tr>
         </thead>
 
@@ -95,9 +95,9 @@ export default function ChildResultsGrid({ rows, parties, votesByChild, nameKey,
                 <td className={NUM}>{fmt(r.valid_votes)}</td>
                 <td className={NUM}>{fmt(r.rejected_votes)}</td>
                 <td className={NUM}>{fmt(r.total_votes_cast)}</td>
-                <td className={`border-b border-slate-200 px-3 py-2 text-right tabular-nums ${over ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+                {showOverVoting && <td className={`border-b border-slate-200 px-3 py-2 text-right tabular-nums ${over ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
                   {over ? fmt(over) : 'none'}
-                </td>
+                </td>}
               </tr>
             )
           })}
@@ -122,9 +122,9 @@ export default function ChildResultsGrid({ rows, parties, votesByChild, nameKey,
             <td className={FOOT}>{fmt(totals.valid)}</td>
             <td className={FOOT}>{fmt(totals.rejected)}</td>
             <td className={FOOT}>{fmt(totals.cast)}</td>
-            <td className={`${FOOT} ${num(totals.overVotingPus) ? 'text-red-800' : 'text-slate-500'}`}>
+            {showOverVoting && <td className={`${FOOT} ${num(totals.overVotingPus) ? 'text-red-800' : 'text-slate-500'}`}>
               {num(totals.overVotingPus) ? fmt(totals.overVotingPus) : 'none'}
-            </td>
+            </td>}
           </tr>
         </tfoot>
       </table>
