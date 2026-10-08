@@ -1,11 +1,11 @@
 import { Link, useParams } from 'react-router-dom'
 import AdminPage from './AdminPage'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
-import PartyMark from '../../components/PartyMark'
+import PartyTotals from '../../components/admin/PartyTotals'
 import ZoomImage from '../../components/ZoomImage'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
-import { fmt, pct } from '../../lib/areas'
+import { fmt } from '../../lib/areas'
 import { accreditationRate, num, rate, turnout } from '../../lib/resultLevels'
 import { statusOf } from '../../lib/status'
 
@@ -19,6 +19,10 @@ import { statusOf } from '../../lib/status'
 // It reads `pu_figures`, the same view the table above it reads, so a unit cannot describe itself
 // differently from the row that was clicked. The photos are the only extra query, and only when
 // there is a result to have photos of.
+//
+// The shape is the one every level above uses: full-width bordered tables, the unit's own figures
+// first, and the party result last. There is no table of children here because a polling unit has
+// none — the figures that would have been its row are stated once, at the top.
 
 const COLS = 'polling_unit_id,pu_code,pu_name,ward_id,ward_name,lga_id,lga_name,state_id,state_name,'
   + 'result_id,status,flag_type,flag_reason,registered_voters,accredited_voters,valid_votes,'
@@ -60,15 +64,15 @@ async function load(eid, pid) {
   return { pu, parties: ps.data ?? [], election: el.data, votes, images, urls }
 }
 
-function Figure({ label, value, hint, tone }) {
+function Row({ label, value, hint, tone }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 py-2 last:border-0">
-      <dt className="text-slate-600">
+    <tr className="border-b border-slate-100 last:border-0">
+      <th scope="row" className="px-3 py-2 text-left font-normal text-slate-600">
         {label}
         {hint && <span className="ml-1 text-xs text-slate-500">{hint}</span>}
-      </dt>
-      <dd className={`font-semibold tabular-nums ${tone ?? ''}`}>{value}</dd>
-    </div>
+      </th>
+      <td className={`px-3 py-2 text-right font-semibold tabular-nums ${tone ?? ''}`}>{value}</td>
+    </tr>
   )
 }
 
@@ -84,13 +88,8 @@ export default function PuResult() {
   const images = data?.images ?? []
   const urls = data?.urls ?? {}
 
-  const byParty = new Map(votes.map((v) => [v.party_id, num(v.votes)]))
-  // Most votes first, and parties that polled nothing left out: at a single unit, twenty-two rows of
-  // zeroes would bury the two or three that matter. The unit's own total below is the whole of it.
-  const polled = parties
-    .map((p) => ({ party: p, votes: byParty.get(p.id) ?? 0 }))
-    .filter((r) => r.votes > 0)
-    .sort((a, b) => b.votes - a.votes)
+  // The party votes as the shape `partyTotals` and the tables above produce: keyed by party id.
+  const byParty = Object.fromEntries(votes.map((v) => [v.party_id, num(v.votes)]))
 
   const reported = pu && pu.status !== 'not_reported'
   const status = reported ? statusOf(pu) : { label: 'Awaiting result', tone: 'bg-slate-100 text-slate-600' }
@@ -134,90 +133,47 @@ export default function PuResult() {
             {pu.flag_reason && <span className="text-sm text-slate-600">{pu.flag_reason}</span>}
           </div>
 
-          <div className="mt-4 grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 p-4">
-              <h2 className="font-semibold">This polling unit</h2>
-              <dl className="mt-2">
-                <Figure label="Registered voters"
+          <h2 className="mb-3 mt-6 text-lg font-semibold">This polling unit</h2>
+          {/* Narrow on purpose: two columns of short figures stretched across a laptop screen is a
+              row the eye has to travel to read. */}
+          <div className="max-w-2xl overflow-hidden rounded-2xl border border-slate-200">
+            <table className="w-full text-sm">
+              <caption className="sr-only">The figures recorded at this polling unit</caption>
+              <tbody>
+                <Row label="Registered voters"
                   value={pu.registered_voters == null ? 'Not available' : fmt(pu.registered_voters)} />
-                <Figure label="Accredited voters" value={reported ? fmt(pu.accredited_voters) : '—'} />
-                <Figure label="Valid votes" value={reported ? fmt(pu.valid_votes) : '—'} />
-                <Figure label="Rejected votes" value={reported ? fmt(pu.rejected_votes) : '—'} />
-                <Figure label="Total votes cast" value={reported ? fmt(pu.total_votes_cast) : '—'} />
+                <Row label="Accredited voters" value={reported ? fmt(pu.accredited_voters) : '—'} />
+                <Row label="Valid votes" value={reported ? fmt(pu.valid_votes) : '—'} />
+                <Row label="Rejected votes" value={reported ? fmt(pu.rejected_votes) : '—'} />
+                <Row label="Total votes cast" value={reported ? fmt(pu.total_votes_cast) : '—'} />
                 {/* The sheet's own CHECK FOR OVER VOTING column: cast minus accredited, signed. */}
-                <Figure label="Check for over voting"
+                <Row label="Check for over voting"
                   value={reported ? (over > 0 ? `+${fmt(over)}` : fmt(over)) : '—'}
                   hint={over > 0 ? 'more votes cast than accredited' : null}
                   tone={over > 0 ? 'text-red-800' : ''} />
-                <Figure label="Turnout" value={reported ? (rate(t) ?? 'Not available') : '—'}
+                <Row label="Turnout" value={reported ? (rate(t) ?? 'Not available') : '—'}
                   hint={rate(a) ? `${rate(a)} accredited` : null} />
-              </dl>
-              {pu.over_accredited && (
-                <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
-                  More accredited voters than the register holds.
-                </p>
-              )}
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 p-4">
-              <h2 className="font-semibold">Votes per party</h2>
-              {!reported ? (
-                <p className="mt-2 text-slate-600">
-                  No result has been sent in for this polling unit yet.
-                </p>
-              ) : (
-                <table className="mt-2 w-full text-sm">
-                  <caption className="sr-only">Votes for each party at this polling unit</caption>
-                  <tbody>
-                    {polled.length === 0 && (
-                      <tr><td className="py-2 text-slate-600">Every party is on zero at this unit.</td></tr>
-                    )}
-                    {polled.map(({ party, votes: v }) => (
-                      <tr key={party.id} className="border-b border-slate-100">
-                        <td className="py-2">
-                          <span className="flex items-center gap-2">
-                            <PartyMark party={party} size={20} />
-                            <span className="font-medium">{party.acronym}</span>
-                            <span className="text-slate-500">{party.name}</span>
-                          </span>
-                        </td>
-                        <td className="py-2 text-right tabular-nums">{fmt(v)}</td>
-                        <td className="w-16 py-2 text-right tabular-nums text-slate-600">
-                          {pct(v, num(pu.valid_votes))}%
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="font-semibold">
-                    <tr className="border-t-2 border-slate-300">
-                      <td className="py-2">Total valid votes</td>
-                      <td className="py-2 text-right tabular-nums">{fmt(pu.valid_votes)}</td>
-                      <td />
-                    </tr>
-                    <tr>
-                      <td className="py-2">Rejected ballots</td>
-                      <td className="py-2 text-right tabular-nums">{fmt(pu.rejected_votes)}</td>
-                      <td />
-                    </tr>
-                    <tr>
-                      <td className="py-2">Total votes cast</td>
-                      <td className="py-2 text-right tabular-nums">{fmt(pu.total_votes_cast)}</td>
-                      <td />
-                    </tr>
-                  </tfoot>
-                </table>
-              )}
-            </section>
+              </tbody>
+            </table>
           </div>
 
-          <section className="mt-6">
-            <h2 className="font-semibold">Result sheet</h2>
+          {pu.over_accredited && (
+            <p className="mt-3 max-w-2xl rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
+              More accredited voters than the register holds.
+            </p>
+          )}
+
+          <PartyTotals parties={parties} votes={byParty}
+            valid={reported ? num(pu.valid_votes) : 0}
+            rejected={reported ? num(pu.rejected_votes) : 0}
+            cast={reported ? num(pu.total_votes_cast) : 0} />
+
+          <section className="mt-10">
+            <h2 className="mb-3 text-lg font-semibold">Result sheet</h2>
             {images.length === 0 ? (
-              <p className="mt-2 text-slate-600">
-                No photograph of the result sheet was sent with this result.
-              </p>
+              <p className="text-slate-600">No photograph of the result sheet was sent with this result.</p>
             ) : (
-              <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {images.map((im, n) => (urls[im.storage_path]
                   ? <ZoomImage key={im.id} src={urls[im.storage_path]} alt={`Result sheet photograph ${n + 1}`} />
                   : <div key={im.id} className="h-40 animate-pulse rounded-xl bg-slate-100" />))}
