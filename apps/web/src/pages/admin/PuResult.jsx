@@ -133,7 +133,11 @@ export default function PuResult() {
             {pu.flag_reason && <span className="text-sm text-slate-600">{pu.flag_reason}</span>}
           </div>
 
-          <h2 className="mb-3 mt-6 text-lg font-semibold">This polling unit</h2>
+          {/* Not "This polling unit". The unit's name is already the page title, so a heading that
+              repeats it says nothing; what identifies this unit — and what the result sheet is filed
+              under in the field — is its delimitation code, and it is the one thing a reader arriving
+              from a table of a hundred rows wants confirmed. */}
+          <h2 className="mb-3 mt-6 font-mono text-lg font-semibold tracking-tight">{pu.pu_code}</h2>
           {/* Narrow on purpose: two columns of short figures stretched across a laptop screen is a
               row the eye has to travel to read. */}
           <div className="max-w-2xl overflow-hidden rounded-2xl border border-slate-200">
