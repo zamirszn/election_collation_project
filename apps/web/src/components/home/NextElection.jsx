@@ -1,3 +1,10 @@
+// Not currently rendered.
+//
+// This was the landing page's election calendar — the next general election and a countdown to it.
+// It came off the page on the owner's instruction (2026-10-08). Kept rather than deleted for the same
+// reason the console kept ResultCharts.jsx and Analytics.jsx: the removal is a judgement about the
+// landing page today, not a claim that a calendar has no place on the site, and the dates and the
+// countdown arithmetic in lib/electionFacts.js are worth not retyping.
 import { NEXT_ELECTIONS, daysUntil } from '../../lib/electionFacts'
 import { Card } from '../ui/card'
 import { Badge } from '../ui/badge'
