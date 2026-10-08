@@ -5,7 +5,7 @@
 -- fixture; this creates its single replacement.
 --
 -- Run after, in this order:
---   1. supabase/seed_parties.sql              -- the fifteen real parties
+--   1. supabase/seed_parties.sql              -- the twenty-two registered parties
 --   2. data/fetch-register.mjs BAYELSA        -- writes the CSV (outside the repo)
 --      ...loaded through import_polling_units, which creates the 8 LGAs / 105 wards / 2,244 units
 --   3. this file

@@ -2,7 +2,7 @@
 --
 -- Companions to supabase/seed_demo_scope.sql (Bayelsa). Same shape, same naming convention, same
 -- future date. Run:
---   1. supabase/seed_parties.sql              -- the fifteen real parties (already run)
+--   1. supabase/seed_parties.sql              -- the twenty-two registered parties (already run)
 --   2. the Abia and Benue registers loaded through import_polling_units
 --   3. this file
 --   4. supabase/seed_demo_results_abia_benue.sql  -- gives both elections their figures
