@@ -13,7 +13,7 @@ export function useLive(load, deps = [], everyMs = 20000) {
       const data = await loadRef.current()
       setState({ data, loading: false, error: null, updatedAt: new Date() })
     } catch (e) {
-      setState((s) => ({ ...s, loading: false, error: e.message || 'Could not load data' }))
+      setState((s) => ({ ...s, loading: false, error: e?.code || e?.status ? e : (e?.message || 'Could not load data') }))
     }
   }, [])
 

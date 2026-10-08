@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import PollingUnitPicker from './PollingUnitPicker'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -15,21 +15,21 @@ export default function IncidentEditor({ incident, elections, onSave, busy }) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState(null)
 
-  useEffect(() => {
-    if (!editing) return
+  const open = () => {
     setForm({
       election_id: incident.election_id,
       polling_unit_id: incident.polling_unit_id,
       category: incident.category,
       severity: incident.severity,
-      description: incident.description,
+      description: incident.description ?? '',
       occurred_at: toInputDateTime(incident.occurred_at),
       polling_unit: incident.polling_units ?? null,
     })
-  }, [editing, incident])
+    setEditing(true)
+  }
 
-  if (!editing) {
-    return <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Edit incident</Button>
+  if (!editing || !form) {
+    return <Button size="sm" variant="outline" onClick={open}>Edit incident</Button>
   }
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))

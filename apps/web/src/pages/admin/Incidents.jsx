@@ -114,14 +114,24 @@ export default function Incidents() {
   const saveEdit = async (incident, form) => {
     setBusy(`edit:${incident.id}`)
     setMessage(null)
-    const { error: updateError } = await supabase.from('incidents').update({
+    const { data: updated, error: updateError } = await supabase.from('incidents').update({
       election_id: form.election_id,
       polling_unit_id: form.polling_unit_id,
       category: form.category,
       severity: form.severity,
       description: form.description.trim(),
       occurred_at: new Date(form.occurred_at).toISOString(),
-    }).eq('id', incident.id).eq('updated_at', incident.updated_at)
+    }).eq('id', incident.id).select('id,category,severity,description,occurred_at,polling_unit_id,election_id')
+    if (!updateError && (!updated || updated.length === 0)) {
+      setMessage({ bad: true, text: 'The edit was not saved: you do not have permission, or migration 19 has not been run in Supabase.' })
+      setBusy(null)
+      return false
+    }
+    if (!updateError && updated[0].description !== form.description.trim()) {
+      setMessage({ bad: true, text: 'The server ignored the edit. Run supabase/19_admin_incident_edit.sql in the Supabase SQL editor.' })
+      setBusy(null)
+      return false
+    }
     if (updateError) {
       setMessage({ bad: true, text: updateError.message || 'We could not save the incident. Reload and try again.' })
       setBusy(null)

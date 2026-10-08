@@ -17,17 +17,42 @@ const FIGURES = {
   lga: 'public_lga_figures',
   ward: 'public_ward_figures',
 }
-const TOTALS = { national: 'election_totals', state: 'state_totals', lga: 'lga_totals', ward: 'ward_totals' }
+const TOTALS = { national: 'election_totals', state: 'state_totals', lga: 'public_lga_party_votes', ward: 'ward_totals' }
+// Used when the newer public_* party-vote views (migration 20) have not been created yet.
+const TOTALS_FALLBACK = { lga: 'lga_totals' }
+const CHILD_TOTALS_FALLBACK = { lga: 'ward_totals' }
+
+// Throw the original Supabase error (keeps .code / .status) instead of a bare Error(message),
+// so the friendly message and support code reflect the real fault.
+function fail(error) {
+  const e = new Error(error.message || 'Request failed')
+  e.code = error.code
+  e.status = error.status
+  e.details = error.details
+  e.hint = error.hint
+  throw e
+}
+
+const isMissingRelation = (err) => err && (err.code === '42P01' || err.code === 'PGRST205' || /does not exist|schema cache/i.test(err.message ?? ''))
+
+async function selectTotals(db, table, fallback, eid) {
+  let res = await db(table).select('*').eq('election_id', eid)
+  if (res.error && fallback && isMissingRelation(res.error)) res = await db(fallback).select('*').eq('election_id', eid)
+  return res
+}
 const CHILD = { national: 'public_state_figures', state: 'public_lga_figures', lga: 'public_ward_figures' }
-const CHILD_TOTALS = { national: 'state_totals', state: 'lga_totals', lga: 'ward_totals' }
+const CHILD_TOTALS = { national: 'state_totals', state: 'lga_totals', lga: 'public_ward_party_votes' }
 const KEY = { national: 'state_id', state: 'lga_id', lga: 'ward_id' }
 const NAME = { national: 'state_name', state: 'lga_name', lga: 'ward_name' }
 const EXTRA = { national: null, state: { label: 'State', key: 'state_name' }, lga: { label: 'LGA', key: 'lga_name' } }
 
 async function loadArea(level, id, eid) {
   const db = (t) => supabase.from(t)
+  // The area's OWN key (state_id / lga_id / ward_id). KEY[] below is the CHILD key, so using it
+  // here asked public_lga_figures for ward_id and public_state_figures for lga_id (HTTP 400).
+  const ownKey = LEVELS[level].key
   const figuresQ = db(FIGURES[level]).select('*').eq('election_id', eid)
-  const scopedFiguresQ = level === 'national' ? figuresQ : figuresQ.eq(KEY[level], id)
+  const scopedFiguresQ = level === 'national' ? figuresQ : figuresQ.eq(ownKey, id)
 
   const [partiesRes, electionRes, figuresRes] = await Promise.all([
     db('parties').select('*').order('acronym'),
@@ -35,7 +60,7 @@ async function loadArea(level, id, eid) {
     scopedFiguresQ.limit(1).maybeSingle(),
   ])
   const required = [partiesRes, electionRes, figuresRes].find((r) => r.error)
-  if (required) throw new Error(required.error.message)
+  if (required) fail(required.error)
 
   const cfg = LEVELS[level]
   let meta = { name: 'Nigeria' }
@@ -46,17 +71,17 @@ async function loadArea(level, id, eid) {
         ? 'id,name,state_id,states(id,name)'
         : 'id,name,lga_id,lgas(id,name,state_id,states(id,name))'
     const { data, error } = await db(cfg.table).select(metaSelect).eq('id', id).maybeSingle()
-    if (error) throw new Error(error.message)
+    if (error) fail(error)
     meta = data ?? { name: 'Not found' }
   }
 
   // Party totals are useful for the table and chart, but they should never prevent the public
   // figures themselves from rendering. Empty totals simply display zero until the roll-up exists.
-  const totalsRes = await db(TOTALS[level]).select('*').eq('election_id', eid)
-  if (totalsRes.error) throw new Error(totalsRes.error.message)
+  const totalsRes = await selectTotals(db, TOTALS[level], TOTALS_FALLBACK[level], eid)
+  if (totalsRes.error) fail(totalsRes.error)
   const totalsRows = level === 'national'
     ? (totalsRes.data ?? [])
-    : (totalsRes.data ?? []).filter((r) => Number(r[KEY[level]]) === Number(id))
+    : (totalsRes.data ?? []).filter((r) => Number(r[ownKey]) === Number(id))
 
   let children = []
   let childTotals = []
@@ -67,22 +92,22 @@ async function loadArea(level, id, eid) {
     const childKey = KEY[level]
     const [childrenRes, childTotalsRes] = await Promise.all([
       db(CHILD[level]).select('*').eq('election_id', eid).order(NAME[level]),
-      db(CHILD_TOTALS[level]).select('*').eq('election_id', eid),
+      selectTotals(db, CHILD_TOTALS[level], CHILD_TOTALS_FALLBACK[level], eid),
     ])
-    if (childrenRes.error) throw new Error(childrenRes.error.message)
-    if (childTotalsRes.error) throw new Error(childTotalsRes.error.message)
+    if (childrenRes.error) fail(childrenRes.error)
+    if (childTotalsRes.error) fail(childTotalsRes.error)
     children = childrenRes.data ?? []
     if (level !== 'national') children = children.filter((r) => Number(r[cfg.key]) === Number(id))
     const visible = new Set(children.map((r) => r[childKey]))
     childTotals = (childTotalsRes.data ?? []).filter((r) => visible.has(r[childKey]))
   } else {
     const pu = await db('public_pu_figures').select('*').eq('election_id', eid).eq('ward_id', id).order('pu_code')
-    if (pu.error) throw new Error(pu.error.message)
+    if (pu.error) fail(pu.error)
     puRows = pu.data ?? []
     const puIds = puRows.map((row) => row.polling_unit_id)
     if (puIds.length) {
       const pv = await db('public_pu_party_votes').select('*').eq('election_id', eid).in('polling_unit_id', puIds)
-      if (pv.error) throw new Error(pv.error.message)
+      if (pv.error) fail(pv.error)
       puPartyRows = pv.data ?? []
     }
   }
