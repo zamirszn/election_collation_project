@@ -150,16 +150,19 @@ export default function AgentHome() {
                 <span className={`shrink-0 rounded-full px-3 py-1 text-sm ${statusOf(r).tone}`}>{statusOf(r).label}</span>
               </div>
               {r?.status === 'flagged' && <p className="mt-2 text-sm text-red-700">Reason: {r.flag_reason || 'Your officer reviewed this result.'}</p>}
-              <Button variant="default" asChild className="mt-3 w-full"><Link to={`/agent/results/${e.id}`} className="mt-3 w-full">{!r ? 'Enter results' : r.status === 'verified' || e.is_locked ? 'View results' : 'Edit results'}</Link></Button>
-              {/* Reporting an incident is offered on every election, locked or not, and whether or not
-                  a result has been entered — a snatched box is often the reason there is no result.
-                  A plain link rather than a Button: it is the secondary act on this card, and two
-                  full-width buttons of equal weight would make it look like a choice between them. */}
-              <Link to={`/agent/incident/${e.id}`} className="mt-3 block text-center text-sm font-medium text-ng-dark underline">
-                Report an incident at {pu?.name ?? 'your polling unit'}
-              </Link>
+              {/* Side by side: green for the result, red for an incident. Reporting is offered on every
+                  election, locked or not, and whether or not a result has been entered — a snatched
+                  box is often the reason there is no result. */}
+              <div className="mt-3 flex gap-3">
+                <Button variant="default" size="lg" asChild className="flex-1 font-semibold">
+                  <Link to={`/agent/results/${e.id}`}>{!r ? 'Enter results' : r.status === 'verified' || e.is_locked ? 'View results' : 'Edit results'}</Link>
+                </Button>
+                <Button variant="destructive" size="lg" asChild className="flex-1 font-semibold">
+                  <Link to={`/agent/incident/${e.id}`}><span aria-hidden="true">⚠</span> Report incident</Link>
+                </Button>
+              </div>
               {incidents[e.id] && (
-                <p className="mt-2 text-center text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-500">
                   You have reported {incidents[e.id].count} incident{incidents[e.id].count === 1 ? '' : 's'} in this election
                   {incidents[e.id].waiting > 0 ? ` · ${incidents[e.id].waiting} still to be looked at` : ' · all looked at'}
                 </p>

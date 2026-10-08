@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { prepareImage } from '../lib/images'
 
 // Camera or gallery, several photos, each compressed to 1 MB or less and hashed.
-export default function ImageUploader({ images, onChange, disabled }) {
+// `max` caps how many photos can be held (the incident form takes one). Omitted, it behaves as before.
+export default function ImageUploader({ images, onChange, disabled, max }) {
   const input = useRef(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -14,7 +15,8 @@ export default function ImageUploader({ images, onChange, disabled }) {
     try {
       const prepared = []
       for (const f of files) prepared.push({ ...(await prepareImage(f)), preview: URL.createObjectURL(f) })
-      onChange([...images, ...prepared.filter((p) => !images.some((i) => i.sha256 === p.sha256))])
+      const merged = [...images, ...prepared.filter((p) => !images.some((i) => i.sha256 === p.sha256))]
+      onChange(max ? merged.slice(0, max) : merged)
     } catch { setErr('Could not read that photo. Try again.') }
     setBusy(false)
   }
@@ -22,7 +24,7 @@ export default function ImageUploader({ images, onChange, disabled }) {
 
   return (
     <div>
-      <input ref={input} type="file" accept="image/*" capture="environment" multiple hidden onChange={add} />
+      <input ref={input} type="file" accept="image/*" capture="environment" multiple={max !== 1} hidden onChange={add} />
       <div className="flex flex-wrap gap-3">
         {images.map((i) => (
           <div key={i.sha256} className="relative">
@@ -31,7 +33,7 @@ export default function ImageUploader({ images, onChange, disabled }) {
             {!disabled && <button type="button" onClick={() => remove(i.sha256)} aria-label="Remove photo" className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-red-600 text-sm text-white">×</button>}
           </div>
         ))}
-        {!disabled && (
+        {!disabled && !(max && images.length >= max) && (
           <button type="button" onClick={() => input.current.click()} disabled={busy} className="flex h-24 w-24 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 px-2 text-center text-sm text-slate-600">
             {busy ? 'Preparing…' : 'Add photo'}
           </button>
