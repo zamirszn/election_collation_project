@@ -3,6 +3,7 @@ import AdminHome from './Home'
 import Elections from './Elections'
 import Parties from './Parties'
 import PollingUnits from './PollingUnits'
+import PollingUnit from './PollingUnit'
 import Users from './Users'
 import Audit from './Audit'
 import Export from './Export'
@@ -22,6 +23,8 @@ export default function AdminRoutes() {
       <Route path="elections" element={<Elections />} />
       <Route path="parties" element={<Parties />} />
       <Route path="polling-units" element={<PollingUnits />} />
+      {/* The list is for finding a unit; this is the one you land on to correct or remove it. */}
+      <Route path="polling-units/:id" element={<PollingUnit />} />
       <Route path="geography" element={<Geography />} />
       <Route path="users" element={<Users />} />
       <Route path="audit" element={<Audit />} />
