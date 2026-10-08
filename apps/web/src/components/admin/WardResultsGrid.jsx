@@ -8,14 +8,27 @@ import { fmt } from '../../lib/areas'
 // page passes `totals` and `wardColumn`, because a whole election is thousands of rows and cannot be
 // held in the browser to be summed or to have its ward named per row. See the two props below.
 //
+// The polling unit's code and status have a column each rather than being stacked under its name.
+// Three lines in one cell made every row as tall as the longest label in it, and put the code — the
+// thing a row is actually identified by when it is checked against a sheet — in small grey type under
+// the name instead of in a column that can be read down.
+//
 // Two things here are deliberate and easy to get wrong later:
 //
 //   * Totals cover `submitted` and `verified` only, so this reconciles with the public dashboard and
-//     with the *_figures views. Officer-flagged rows are excluded and reported separately, under the
-//     table, with the votes they hold.
+//     with the *_figures views. Officer-flagged rows are excluded from the totals — their votes are
+//     not in the footer, and the row itself is tinted and carries a "Flagged" badge in the Status
+//     column, which is the only place that is now said.
 //   * The over-voting column is never summed into the footer. The sheet's own TOTAL row nets the
 //     signed check, so one over-voted unit among under-voted ones cancels out and vanishes. The
 //     footer reports how many units are over-voted instead, which cannot cancel.
+//
+// An explanatory block used to sit under the table — how the total row counts reported units, that
+// the over-voting cell is a count of units and not a sum, and how many units were over-voted, over-
+// accredited or flagged with the votes each held. It was removed as clutter, so nothing on the page
+// states those rules in words any more: over-voted and over-accredited cells are red and their rows
+// are tinted, a flagged row's Status says so, and the footer's last cell counts the over-voted units.
+// If that is ever not enough, the sentences are in this file's history rather than in the codebase.
 //
 // Props beyond the ward case, both optional and both no-ops when omitted:
 //   * `totals` — a footer computed by the database instead of from `rows`, in the exact shape
@@ -23,7 +36,8 @@ import { fmt } from '../../lib/areas'
 //     page of many, or the footer would silently describe the page rather than the election.
 //   * `wardColumn` — adds the ward each unit belongs to, for a grid that spans more than one.
 const SN_W = 44
-const PU_W = 208
+const PU_W = 184
+const CODE_W = 96
 
 const isCounted = (r) => r.status === 'submitted' || r.status === 'verified'
 
@@ -109,6 +123,9 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
               <th scope="col" className={`${TH} sticky left-0 top-0 z-30`} style={{ width: SN_W, minWidth: SN_W }}>S/N</th>
               <th scope="col" className={`${TH} sticky top-0 z-30 shadow-[1px_0_0_0_#e2e8f0]`}
                 style={{ width: PU_W, minWidth: PU_W, left: SN_W }}>Polling unit</th>
+              <th scope="col" className={`${TH} sticky top-0 z-10`}
+                style={{ width: CODE_W, minWidth: CODE_W }}>Code</th>
+              <th scope="col" className={`${TH} sticky top-0 z-10`}>Status</th>
               {wardColumn && <th scope="col" className={`${TH} sticky top-0 z-10`}>Ward</th>}
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Registered voters</th>
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Accredited voters</th>
@@ -144,9 +161,11 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
                     <Link to={`/pu/${r.polling_unit_id}`} className="font-medium underline decoration-slate-300">
                       {r.pu_name}
                     </Link>
-                    <span className="block font-mono text-xs text-slate-500">{r.pu_code}</span>
-                    <span className="mt-1 block"><Badge row={r} /></span>
                   </td>
+                  <td className="whitespace-nowrap border-b border-slate-200 px-3 py-2 font-mono text-xs text-slate-600">
+                    {r.pu_code}
+                  </td>
+                  <td className="whitespace-nowrap border-b border-slate-200 px-3 py-2"><Badge row={r} /></td>
                   {wardColumn && (
                     <td className={`border-b border-slate-200 px-3 py-2 whitespace-nowrap ${numClass}`}>{r.ward_name ?? '—'}</td>
                   )}
@@ -191,6 +210,10 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
                   {t.countedPus} of {t.totalPus} counted
                 </span>
               </td>
+              {/* One empty cell per column added above, or the totals would sit under the wrong
+                  headings — silently, since nothing in a table checks that a footer lines up. */}
+              <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3" />
+              <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3" />
               {wardColumn && <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3" />}
               <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3 py-2 text-right tabular-nums">{fmt(t.registered)}</td>
               <td className="sticky bottom-0 z-10 border-t-2 border-slate-300 bg-slate-100 px-3 py-2 text-right tabular-nums">{fmt(t.accredited)}</td>
@@ -208,33 +231,6 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
             </tr>
           </tfoot>
         </table>
-      </div>
-
-      <p className="mt-2 text-sm text-slate-600">
-        The total row adds up only the {fmt(t.countedPus)} polling units that have reported.
-        {' '}The over-voting cell is the number of units over-voted, not a sum of the column above it —
-        one over-voted unit must never be cancelled out by the ones under it.
-      </p>
-
-      <div className="mt-3 space-y-2">
-        {t.overVotingPus > 0 && (
-          <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
-            {fmt(t.overVotingPus)} polling unit{t.overVotingPus === 1 ? '' : 's'} over-voted, by {fmt(t.overVotingVotes)} votes
-            in total. These are included in the totals above, not excluded from them.
-          </p>
-        )}
-        {t.overAccreditedPus > 0 && (
-          <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
-            {fmt(t.overAccreditedPus)} polling unit{t.overAccreditedPus === 1 ? '' : 's'} recorded more accredited voters
-            than the register holds.
-          </p>
-        )}
-        {t.flaggedPus > 0 && (
-          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-            {fmt(t.flaggedPus)} polling unit{t.flaggedPus === 1 ? '' : 's'} flagged by an officer
-            holding {fmt(t.flaggedVotes)} votes, excluded from the totals above until the issue is cleared.
-          </p>
-        )}
       </div>
     </div>
   )

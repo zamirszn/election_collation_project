@@ -159,10 +159,7 @@ export default function ElectionResults() {
 
   return (
     <AdminPage title={election?.name ?? 'Election'} subtitle={subtitle || undefined}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <DrilldownCrumbs election={election} />
-        {list.updatedAt && <p className="text-xs text-slate-500">Updated {list.updatedAt.toLocaleTimeString()}</p>}
-      </div>
+      <DrilldownCrumbs election={election} />
 
       {election?.is_locked && (
         <p className="mt-4 rounded-xl bg-slate-100 p-3 text-sm">
@@ -189,12 +186,6 @@ export default function ElectionResults() {
 
       {figures && (
         <>
-          <p className="mt-4 text-slate-600">
-            <strong className="font-semibold text-slate-900">{fmt(totals.countedPus)}</strong> of{' '}
-            {fmt(totals.totalPus)} polling units have sent results
-            {totals.totalPus > 0 && ` (${pct(totals.countedPus, totals.totalPus)}%)`}.
-          </p>
-
           <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
             <h2 className="text-lg font-semibold">Polling unit results</h2>
             <label className="text-sm">
@@ -285,14 +276,6 @@ export default function ElectionResults() {
                 </tfoot>
               </table>
             </div>
-          )}
-
-          {totals.flaggedPus > 0 && (
-            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-              {fmt(totals.flaggedPus)} polling unit{totals.flaggedPus === 1 ? '' : 's'} are on hold, holding{' '}
-              {fmt(totals.flaggedVotes)} votes. They are left out of every total above until an officer
-              clears them.
-            </p>
           )}
         </>
       )}
