@@ -125,7 +125,7 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
 
   return (
     <div>
-      <div className="max-h-[85vh] overflow-auto rounded-2xl border border-slate-200">
+      <div className="max-h-[92vh] overflow-auto rounded-2xl border border-slate-200">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">
             {caption ?? 'Results for every polling unit in this ward, one row each, with a total row'}

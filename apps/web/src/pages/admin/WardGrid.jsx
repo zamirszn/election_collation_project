@@ -3,10 +3,9 @@ import { Button } from '../../components/ui/button'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
-import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
-import { QualityPanel } from '../../components/admin/Analytics'
+import { FigureWarnings } from '../../components/admin/FiguresSummary'
 import WardResultsGrid, { wardCsvRows } from '../../components/admin/WardResultsGrid'
-import PartyResults from '../../components/PartyResults'
+import PartyTotals from '../../components/admin/PartyTotals'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
@@ -37,7 +36,7 @@ export default function WardGrid() {
   const { eid: eidRaw, id: idRaw } = useParams()
   const eid = Number(eidRaw)
   const wid = Number(idRaw)
-  const { data, loading, error, updatedAt } = useLive(() => loadWard(eid, wid), [eid, wid])
+  const { data, loading, error } = useLive(() => loadWard(eid, wid), [eid, wid])
 
   const [query, setQuery] = useState('')
   const [needle, setNeedle] = useState('')
@@ -79,10 +78,7 @@ export default function WardGrid() {
   return (
     <AdminPage>
       <DrilldownCrumbs election={data?.election} crumbs={crumbs} />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-bold">{f?.ward_name ?? 'Loading…'}</h1>
-        {updatedAt && <p className="text-xs text-slate-500">Updated {updatedAt.toLocaleTimeString()}</p>}
-      </div>
+      <h1 className="text-2xl font-bold">{f?.ward_name ?? 'Loading…'}</h1>
       {f && <p className="text-slate-600">{f.lga_name}, {f.state_name}</p>}
 
       {error && (
@@ -103,12 +99,7 @@ export default function WardGrid() {
 
       {f && (
         <>
-          <FiguresSummary figures={f} />
           <FigureWarnings figures={f} />
-          <QualityPanel figures={f} />
-
-          <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
-          <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
 
           {/* A "Turnout by polling unit" chart stood here. It was removed with the other charts across
               the situation room: the table below already carries every figure it plotted, row by row,
@@ -164,6 +155,12 @@ export default function WardGrid() {
               The totals row covers all {fmt(rows.length)} polling units, not only this page.
             </p>
           )}
+
+          {/* The same party result as every level above this one, and after the polling units rather
+              than before them: this is the page that answers "which unit", and the party total is
+              what the units add up to. */}
+          <PartyTotals parties={data.parties} votes={partyTotals(data.totalsRows, 'votes')}
+            valid={f.valid_votes} rejected={f.rejected_votes} cast={f.total_votes_cast} />
         </>
       )}
     </AdminPage>

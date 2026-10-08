@@ -1,11 +1,17 @@
 import { Link } from 'react-router-dom'
-import { fmt, pct } from '../../lib/areas'
+import { fmt } from '../../lib/areas'
 import { num, rate, turnout, accreditationRate } from '../../lib/resultLevels'
 
 // The situation room's summary panel, shared by every level of the descent and by the ward grid, so
 // a ward cannot describe its figures differently from the LGA above it.
 //
-// What it adds over the public pages: the register behind the turnout, how much of the count is
+// NOT CURRENTLY RENDERED. It was taken off the state, LGA and ward pages: the reporting line and the
+// bar above it said what the table's own footer says, and the six figures beneath them are the
+// total row of that table — registered, accredited, valid, rejected, cast — read as a block instead
+// of as a line, with turnout the one thing it added. `FigureWarnings` below is still used, by both
+// pages; nothing imports `FiguresSummary` itself.
+//
+// What it added over the public pages: the register behind the turnout, how much of the count is
 // verified rather than merely reported, and what was left out.
 
 function Figure({ label, value, hint }) {
@@ -20,8 +26,6 @@ function Figure({ label, value, hint }) {
 
 export function FiguresSummary({ figures, meta }) {
   const total = num(figures.total_pus)
-  const reported = num(figures.reported_pus)
-  const verified = num(figures.verified_pus)
   const withRegister = num(figures.pus_with_register)
   const registered = num(figures.registered_voters)
   const t = turnout(figures)
@@ -29,19 +33,10 @@ export function FiguresSummary({ figures, meta }) {
 
   return (
     <section className="mt-4 rounded-2xl border border-slate-200 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold">{fmt(reported)} of {fmt(total)} polling units reported</p>
-        <p className="text-sm text-slate-600">{fmt(verified)} verified</p>
-      </div>
-      {/* One bar, two shades: pale green is reported, the solid green inside it is verified. Two
-          separate bars would ask the reader to compare widths; this compares containment. */}
-      <div className="relative mt-2 h-2 overflow-hidden rounded bg-slate-100"
-        role="img" aria-label={`${pct(reported, total)}% of polling units have reported, ${pct(verified, total)}% verified`}>
-        <div className="absolute inset-y-0 left-0 bg-ng-soft" style={{ width: `${pct(reported, total)}%` }} />
-        <div className="absolute inset-y-0 left-0 bg-ng" style={{ width: `${pct(verified, total)}%` }} />
-      </div>
-
-      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+      {/* How many polling units have reported, and the bar that drew it, stood above these figures.
+          Both are stated exactly by the table below — its footer says how many units the total covers,
+          and every row is one of them — so the reader met the same sentence twice on one screen. */}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
         <Figure label="Registered voters"
           value={registered ? fmt(registered) : 'Not available'}
           hint={withRegister && withRegister < total ? `for ${fmt(withRegister)} of ${fmt(total)} units` : null} />

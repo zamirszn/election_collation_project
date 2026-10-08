@@ -28,7 +28,7 @@ export default function ChildResultsGrid({ rows, parties, votesByChild, nameKey,
   const nav = useNavigate()
 
   return (
-    <div className="max-h-[85vh] overflow-auto rounded-2xl border border-slate-200">
+    <div className="max-h-[92vh] overflow-auto rounded-2xl border border-slate-200">
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
