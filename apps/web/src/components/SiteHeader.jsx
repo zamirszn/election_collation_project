@@ -18,7 +18,6 @@ export default function SiteHeader() {
     <>
       <NavLink to="/" end className={({isActive}) => `${link} ${isActive ? active : ''}`}>Home</NavLink>
       <Link to="/results" className={`${link} ${onResults ? active : ''}`}>Live results</Link>
-      <Link to="/elections" className={`${link} ${pathname === '/elections' ? active : ''}`}>Nigerian elections</Link>
       <Link to="/#how-it-works" className={link}>How it works</Link>
       <Link to="/#faq" className={link}>FAQ</Link>
     </>

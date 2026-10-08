@@ -383,7 +383,7 @@ Closest to done; this is consolidation, not redesign.
 
 The phone is where "easier" matters most, and where the marketing header is still mounted: agents and
 officers render the **public** `Layout`/`SiteHeader`/`SiteFooter`, so a presiding officer in a field
-is offered "Home / Live results / Nigerian elections / How it works / FAQ". That was Part G4 and is
+is offered "Home / Live results / How it works / FAQ". That was Part G4 and is
 still open.
 
 - **Role-aware header** — agents and officers get their unit, their name and **Log out**; nothing else.

@@ -61,7 +61,7 @@ Stakeholder: Zamir, who supplied the sample workbooks.
 | Officer verification: figures beside zoomable EC8A, verify / flag / request correction, stale-review protection | Done |
 | Public dashboard: State to LGA to Ward to PU, progress at each level, verified-only or all-reported switch | Done |
 | Admin console: elections, parties, polling unit CSV import, agent CSV import, users, audit log, export, lock switch | Done |
-| Homepage with live track count and elections guide | Done |
+| Homepage with live track count, next-election dates, how it works and FAQ | Done |
 | PWA, mobile polish, load test, security review, change-password screen | Not done (Feature 6) |
 
 ## 6. Scope of This Version
