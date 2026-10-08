@@ -25,6 +25,7 @@ const ICONS = {
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
   bars: 'M4 6h16M4 12h16M4 18h16',
+  check: 'M20 6 9 17l-5-5',
 }
 
 function Icon({ name }) {
@@ -40,7 +41,12 @@ function Icon({ name }) {
 // up, and what you look back at.
 const NAV = [
   { group: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: 'grid', end: true }] },
-  { group: 'Situation room', items: [{ to: '/admin/results', label: 'Results', icon: 'chart' }] },
+  {
+    group: 'Situation room', items: [
+      { to: '/admin/results', label: 'Results', icon: 'chart' },
+      { to: '/admin/verify', label: 'Verify results', icon: 'check' },
+    ],
+  },
   {
     group: 'Data', items: [
       { to: '/admin/polling-units', label: 'Polling units', icon: 'pin' },

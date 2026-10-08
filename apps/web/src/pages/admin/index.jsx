@@ -12,6 +12,8 @@ import ElectionResults from './ElectionResults'
 import ResultsArea from './ResultsArea'
 import PuResult from './PuResult'
 import WardGrid from './WardGrid'
+import Verify from './Verify'
+import VerifyOne from './VerifyUnit'
 import ImportWorkbook from './ImportWorkbook'
 import Geography from './Geography'
 
@@ -44,6 +46,14 @@ export default function AdminRoutes() {
       {/* One polling unit, still inside the console. Rows in the tables above open here, not on the
           public `/pu/:id`, which leaves the console and hides flagged and unverified results. */}
       <Route path="results/:eid/pu/:id" element={<PuResult />} />
+
+      {/* Verification, which used to live only at `/officer` — a public page with the marketing header
+          and footer around it, and no way in from this sidebar. An administrator reaches it here
+          instead, one ward at a time, and the unit link keeps the `/pu/:id` shape the officer's own
+          queue builds so the two screens stay the same screen. */}
+      <Route path="verify" element={<Verify />} />
+      <Route path="verify/pu/:puId" element={<VerifyOne />} />
+
       <Route path="import" element={<ImportWorkbook />} />
 
       <Route path="*" element={<Navigate to="/admin" replace />} />
