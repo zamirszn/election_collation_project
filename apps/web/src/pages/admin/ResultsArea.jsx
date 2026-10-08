@@ -1,9 +1,8 @@
 import { Link, useParams } from 'react-router-dom'
-import PartyResults from '../../components/PartyResults'
 import ChildResultsGrid from '../../components/admin/ChildResultsGrid'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
-import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
-import { QualityPanel } from '../../components/admin/Analytics'
+import PartyTotals from '../../components/admin/PartyTotals'
+import { FigureWarnings } from '../../components/admin/FiguresSummary'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { ADMIN_LEVELS, groupByChild, loadAdminArea, num, partyTotals } from '../../lib/resultLevels'
@@ -11,7 +10,7 @@ import { ADMIN_LEVELS, groupByChild, loadAdminArea, num, partyTotals } from '../
 export default function ResultsArea({ level }) {
   const { eid, id } = useParams()
   const cfg = ADMIN_LEVELS[level]
-  const { data, loading, error, updatedAt } = useLive(
+  const { data, loading, error } = useLive(
     () => loadAdminArea(level, Number(id), Number(eid)), [level, id, eid])
 
   const f = data?.figures
@@ -43,10 +42,7 @@ export default function ResultsArea({ level }) {
 
   return (
     <AdminPage title={title}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <DrilldownCrumbs election={e} crumbs={crumbs} />
-        {updatedAt && <p className="text-xs text-slate-500">Updated {updatedAt.toLocaleTimeString()}</p>}
-      </div>
+      <DrilldownCrumbs election={e} crumbs={crumbs} />
 
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
@@ -73,17 +69,7 @@ export default function ResultsArea({ level }) {
             </p>
           )}
 
-          <FiguresSummary figures={f} meta={level === 'election' ? (
-            <p className="mt-4 text-sm text-slate-600">
-              {f.election_type ? f.election_type.charAt(0).toUpperCase() + f.election_type.slice(1) : 'Election'}
-              {f.election_date ? ` · ${new Date(f.election_date).toLocaleDateString()}` : ' · no date set'}
-            </p>
-          ) : null} />
           <FigureWarnings figures={f} />
-          <QualityPanel figures={f} />
-
-          <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
-          <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
 
           {/* A "Progress and turnout" block stood here: a reporting bar chart, a party comparison
               across the children, and a leaderboard. All three were removed from every level of the
@@ -109,6 +95,11 @@ export default function ResultsArea({ level }) {
                 caption={`Results for every ${cfg.childNoun} here, one row each, with a total row`} />
             </>
           )}
+
+          {/* The party result comes after the children it is made of, not before: a reader arrives
+              here asking which wards or local governments are in, and only then asks who won them. */}
+          <PartyTotals parties={data.parties} votes={totals?.partyVotes}
+            valid={totals?.valid} rejected={totals?.rejected} cast={totals?.cast} />
         </>
       )}
     </AdminPage>

@@ -5,9 +5,10 @@ import PartyMark, { partyColor } from '../PartyMark'
 
 // Analytics for one level of the descent, answered over that level's children.
 //
-// NOT CURRENTLY RENDERED. `PartyComparison` and `Leaderboard` were taken off every level of the
-// situation room at the same time as the charts in ResultCharts.jsx. `QualityPanel` is still used, by
-// the state and LGA pages and the ward grid. Nothing imports the other two.
+// NOT CURRENTLY RENDERED. All three exports were taken off every level of the situation room: the
+// charts in ResultCharts.jsx first, then `QualityPanel` — "How clean the count is" — whose four tiles
+// restated the rejected, over-voted and flagged figures the pages already print, in rates rather than
+// counts. Nothing imports any of them.
 //
 // ResultCharts.jsx answers "how far along is the count, and is the turnout believable".
 // FiguresSummary.jsx carries the raw figures. These two answer the question neither does: *where* is

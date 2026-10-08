@@ -3,10 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import AdminPage from './AdminPage'
 import ChildResultsGrid from '../../components/admin/ChildResultsGrid'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
-import PartyMark from '../../components/PartyMark'
+import PartyTotals from '../../components/admin/PartyTotals'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
-import { fmt, fmtDate, pct, titleCase } from '../../lib/areas'
+import { fmtDate, titleCase } from '../../lib/areas'
 import { groupByChild, num, partyTotals } from '../../lib/resultLevels'
 
 // One election, opened: its local governments, and what each party has polled.
@@ -59,16 +59,6 @@ export default function ElectionResults() {
     partyVotes: partyTotals(data?.partyRows, 'votes'),
   }
 
-  // Parties that actually polled, most votes first. A party on zero is a row nobody reads, and
-  // twenty-two of them would bury the two or three that decided the election.
-  //
-  // Keyed by party id, not acronym: `partyTotals` sums the roll-up views, which carry `party_id`.
-  // (The ward grid is the one place keyed by acronym, because its rows come from the RPC's jsonb.)
-  const polled = parties
-    .map((p) => ({ party: p, votes: num(totals?.partyVotes?.[p.id]) }))
-    .filter((r) => r.votes > 0)
-    .sort((a, b) => b.votes - a.votes)
-
   const subtitle = [election && titleCase(election.election_type),
     election?.election_date ? fmtDate(election.election_date) : null].filter(Boolean).join(' · ')
 
@@ -120,57 +110,8 @@ export default function ElectionResults() {
             </>
           )}
 
-          <h2 className="mt-10 text-lg font-semibold">Votes by party</h2>
-          {polled.length === 0 ? (
-            <p className="mt-2 text-slate-600">No votes have been counted yet.</p>
-          ) : (
-            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200">
-              <table className="w-full text-sm">
-                <caption className="sr-only">Total votes for each party across this election</caption>
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 font-display text-xs font-bold uppercase tracking-wider text-slate-700">
-                    <th scope="col" className="px-3 py-2 text-left">Party</th>
-                    <th scope="col" className="px-3 py-2 text-right">Votes</th>
-                    <th scope="col" className="px-3 py-2 text-right">Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {polled.map(({ party, votes }) => (
-                    <tr key={party.id} className="border-b border-slate-100 last:border-0">
-                      <td className="px-3 py-2">
-                        <span className="flex items-center gap-2">
-                          <PartyMark party={party} size={20} />
-                          <span className="font-medium">{party.acronym}</span>
-                          <span className="text-slate-500">{party.name}</span>
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{fmt(votes)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-600">
-                        {pct(votes, totals.valid)}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="font-semibold">
-                  <tr className="border-t-2 border-slate-300 bg-slate-100">
-                    <td className="px-3 py-2">Total valid votes</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt(totals.valid)}</td>
-                    <td className="px-3 py-2" />
-                  </tr>
-                  <tr className="bg-slate-100">
-                    <td className="px-3 py-2">Rejected ballots</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt(totals.rejected)}</td>
-                    <td className="px-3 py-2" />
-                  </tr>
-                  <tr className="bg-slate-100 font-semibold">
-                    <td className="px-3 py-2">Total votes cast</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt(totals.cast)}</td>
-                    <td className="px-3 py-2" />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          )}
+          <PartyTotals parties={parties} votes={totals.partyVotes}
+            valid={totals.valid} rejected={totals.rejected} cast={totals.cast} />
         </>
       )}
     </AdminPage>
