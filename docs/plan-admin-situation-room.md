@@ -473,8 +473,8 @@ tones. The problems below are consistency, plain language and failure handling �
 ### G4 — The agent WebView specifically
 
 `pages/agent/*` mount `components/Layout.jsx`, which always renders the **full public marketing
-header** — so an agent on a phone gets a hamburger offering "Home / Live results / Nigerian elections /
-How it works / FAQ" (`SiteHeader.jsx:20-24`) plus "My portal". None of that belongs in the field tool.
+header** — so an agent on a phone gets a hamburger offering "Home / Live results / How it works /
+FAQ" (`SiteHeader.jsx:19-23`) plus "My portal". None of that belongs in the field tool.
 Fix: make the header **role-aware** in `Layout.jsx`/`SiteHeader.jsx` — agents and officers get their
 unit, their name and **Log out**; nothing else. This also satisfies PRD M7 (skip the marketing
 homepage in the app).

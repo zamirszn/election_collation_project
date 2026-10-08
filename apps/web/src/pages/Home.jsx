@@ -9,8 +9,10 @@ import Faq from '../components/home/Faq'
 import CallToAction from '../components/home/CallToAction'
 
 // Deliberately short. This page answers "what is this and is it worth my time" and then gets out of
-// the way; the reference material about INEC's rules now lives on /elections, where someone who
-// wants it will look, rather than between the reader and the live numbers.
+// the way: what the tracker is, how many results are in, when the next election is, how it works and
+// the questions people ask before trusting a number. The long reference material on INEC's rules used
+// to sit on a /elections page between the reader and the live figures; it was removed for that reason,
+// and nothing links to it any more.
 export default function Home() {
   const { hash } = useLocation()
   // React Router does not scroll to #anchors by itself.

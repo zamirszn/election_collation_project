@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth'
 // The admin console's own chrome: a sidebar, a top bar, and a content column.
 //
 // It deliberately does not use components/Layout.jsx. That renders the public marketing header —
-// Home, Live results, Nigerian elections, How it works, FAQ — which is the wrong navigation for
+// Home, Live results, How it works, FAQ — which is the wrong navigation for
 // somebody doing data entry, and which an admin on a phone had to open a hamburger to get past. The
 // console is a tool, so it gets a tool's shell, and the public site stays one link away.
 

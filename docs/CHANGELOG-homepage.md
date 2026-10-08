@@ -31,3 +31,18 @@ The route `/` already pointed at a homepage with a hero, the live track count an
 - The 2023 presidential vote counts and percentages, the 109 Senate and 360 House seats, the 25% / two-thirds winning rules, and the EC8A to EC8E form names are from the Constitution and INEC's published 2023 results as I know them. They were not re-fetched.
 - The images are illustrations, not photographs. Add real photos to `public/assets` if you have the rights to use them.
 - Tailwind classes and the page build were not run here (no package install was possible). Run `npm install && npm run build` once.
+
+## Later: the election guide was removed (8 October 2026)
+
+Everything above describes the homepage as it was built. The reference material it added — national
+numbers, the offices table, the collation chain, the 2027 calendar and the 2023 presidential result —
+was subsequently moved onto a dedicated `/elections` page ("How elections work in Nigeria"), and that
+page has now been **deleted** at the owner's request: it sat between a reader and the live figures
+without being what they came for.
+
+- `src/pages/Elections.jsx` and the `/elections` route are gone, along with the "Nigerian elections"
+  links in the header and footer, the "View election guide" link on the next-election cards and the
+  closing line of the FAQ.
+- `src/lib/electionFacts.js` keeps only `NEXT_ELECTIONS` and `daysUntil`, which the next-election cards
+  on the homepage still use. The other exports are in git history if a reference page is ever wanted.
+- The homepage is now hero → live track count → next election → how it works → FAQ → call to action.
