@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import PartyMark from '../PartyMark'
 import { statusOf } from '../../lib/status'
 import { fmt } from '../../lib/areas'
 
@@ -35,9 +36,19 @@ import { fmt } from '../../lib/areas'
 //     `wardTotals()` returns plus `partyVotes` (acronym -> votes). Required as soon as `rows` is one
 //     page of many, or the footer would silently describe the page rather than the election.
 //   * `wardColumn` — adds the ward each unit belongs to, for a grid that spans more than one.
+//   * `unitPath` — where a row opens. A row opens its polling unit from anywhere on it, not just the
+//     name, because a 22-column table is mostly empty cells and aiming at a name inside it is
+//     needless work. The name is a real link as well, so the keyboard, the middle-click and "open in
+//     a new tab" all still work; the row handler steps aside when the click landed on that link.
+//     Build it from the admin route, never `/pu/:id` — a click here is an administrator working, and
+//     the public page both leaves the console and hides flagged and unverified results.
 const SN_W = 44
 const PU_W = 184
 const CODE_W = 96
+// Wide enough for the party's mark and its acronym on one line. Without a floor the browser sizes
+// each column to its widest cell, and a party polling three figures would get a header too narrow to
+// hold its own logo.
+const PARTY_W = 76
 
 const isCounted = (r) => r.status === 'submitted' || r.status === 'verified'
 
@@ -100,7 +111,8 @@ export function wardCsvRows(rows, parties) {
   return [head, ...body, foot]
 }
 
-export default function WardResultsGrid({ rows, visible, offset = 0, parties, totals, wardColumn = false, caption }) {
+export default function WardResultsGrid({ rows, visible, offset = 0, parties, totals, wardColumn = false, caption, unitPath }) {
+  const nav = useNavigate()
   // `rows` is everything the filter matched and is what the totals are computed from; `visible` is
   // the page actually rendered. Paging therefore never changes the total row — a page two of three
   // still reports the whole ward. When the caller passes `totals`, they are already the whole
@@ -130,9 +142,14 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Registered voters</th>
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Accredited voters</th>
               {parties.map((p) => (
-                <th key={p.id} scope="col" className={`${TH} sticky top-0 z-10 text-right`}>
-                  <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full align-middle"
-                    style={{ background: p.color || '#64748b' }} />{p.acronym}
+                <th key={p.id} scope="col" className={`${TH} sticky top-0 z-10 text-right`} style={{ minWidth: PARTY_W }}>
+                  {/* The party's own mark, not a colour swatch: a logo is recognised at a glance and a
+                      dot is not, and every party on the register has one. PartyMark falls back to the
+                      acronym on the party's colour where a logo is missing. */}
+                  <span className="flex items-center justify-end gap-1.5">
+                    <PartyMark party={p} size={16} />
+                    {p.acronym}
+                  </span>
                 </th>
               ))}
               <th scope="col" className={`${TH} sticky top-0 z-10 text-right`}>Valid votes</th>
@@ -145,6 +162,7 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
           <tbody>
             {shown.map((r, i) => {
               const bg = tint(r)
+              const href = unitPath?.(r)
               const reported = r.status !== 'not_reported'
               const over = Number(r.over_voting ?? 0)
               const excess = r.over_accredited && r.registered_voters != null
@@ -153,14 +171,22 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
               // an officer may clear them, so hiding them would be worse than marking them.
               const numClass = r.status === 'flagged' ? 'text-slate-500' : ''
               return (
-                <tr key={r.polling_unit_id} className={bg}>
-                  <td className={`sticky left-0 z-20 border-b border-slate-200 px-3 py-2 text-slate-500 ${bg}`}
+                <tr key={r.polling_unit_id} className={`group ${bg} ${href ? 'cursor-pointer transition-colors hover:bg-slate-100' : ''}`}
+                  onClick={href ? (e) => { if (!e.target.closest('a')) nav(href) } : undefined}>
+                  <td className={`sticky left-0 z-20 border-b border-slate-200 px-3 py-2 text-slate-500 group-hover:bg-slate-100 ${bg}`}
                     style={{ width: SN_W }}>{offset + i + 1}</td>
-                  <td className={`sticky z-20 border-b border-slate-200 px-3 py-2 shadow-[1px_0_0_0_#e2e8f0] ${bg}`}
+                  <td className={`sticky z-20 border-b border-slate-200 px-3 py-2 shadow-[1px_0_0_0_#e2e8f0] group-hover:bg-slate-100 ${bg}`}
                     style={{ width: PU_W, left: SN_W }}>
-                    <Link to={`/pu/${r.polling_unit_id}`} className="font-medium underline decoration-slate-300">
-                      {r.pu_name}
-                    </Link>
+                    {href ? (
+                      <Link to={href} className="flex items-center gap-1 font-medium underline decoration-slate-300 hover:decoration-slate-500">
+                        <span className="min-w-0">{r.pu_name}</span>
+                        {/* A chevron that is always there, not a hover-only one: there is no hover on a
+                            tablet in a situation room. */}
+                        <span aria-hidden="true" className="shrink-0 text-slate-400">›</span>
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{r.pu_name}</span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap border-b border-slate-200 px-3 py-2 font-mono text-xs text-slate-600">
                     {r.pu_code}

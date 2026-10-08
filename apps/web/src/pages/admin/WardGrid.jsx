@@ -141,10 +141,12 @@ export default function WardGrid() {
             {needle
               ? `${fmt(filtered.length)} of ${fmt(rows.length)} polling units match “${needle}”.`
               : `${fmt(rows.length)} polling units in this ward.`}
+            {' '}Click any row to open it.
           </p>
 
           <div className="mt-3">
-            <WardResultsGrid rows={filtered} visible={shown} offset={(page - 1) * PAGE} parties={data.parties} />
+            <WardResultsGrid rows={filtered} visible={shown} offset={(page - 1) * PAGE} parties={data.parties}
+              unitPath={(r) => `/admin/results/${eid}/pu/${r.polling_unit_id}`} />
           </div>
 
           {pageCount > 1 && (
