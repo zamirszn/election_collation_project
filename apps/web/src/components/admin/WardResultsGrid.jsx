@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import PartyMark from '../PartyMark'
 import { statusOf } from '../../lib/status'
+import { SEVERITY_LABEL, SEVERITY_TEXT } from '../../lib/incidents'
 import { fmt } from '../../lib/areas'
 
 // The results grid: one row per polling unit, columns in the order the result sheet has them.
@@ -111,13 +112,14 @@ export function wardCsvRows(rows, parties) {
   return [head, ...body, foot]
 }
 
-export default function WardResultsGrid({ rows, visible, offset = 0, parties, totals, wardColumn = false, caption, unitPath }) {
+export default function WardResultsGrid({ rows, visible, offset = 0, parties, totals, wardColumn = false, caption, unitPath, incidentCounts }) {
   const nav = useNavigate()
   // `rows` is everything the filter matched and is what the totals are computed from; `visible` is
   // the page actually rendered. Paging therefore never changes the total row — a page two of three
   // still reports the whole ward. When the caller passes `totals`, they are already the whole
   // election's and neither of those is true of `rows`, which is one page.
   const shown = visible ?? rows
+  const incidentPus = incidentCounts ? rows.filter((r) => incidentCounts[r.polling_unit_id]).length : 0
   const t = totals ?? wardTotals(rows)
   const partyTotals = parties.map((p) => (totals?.partyVotes
     ? Number(totals.partyVotes[p.acronym] ?? 0)
@@ -180,6 +182,22 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
                     {href ? (
                       <Link to={href} className="flex items-center gap-1 font-medium underline decoration-slate-300 hover:decoration-slate-500">
                         <span className="min-w-0">{r.pu_name}</span>
+                        {/* Incidents, if the caller says this unit had any. Colour carries the worst
+                            severity, the glyph carries the presence, the number says how many. Nothing
+                            of what was alleged is copied into a table of a hundred rows.
+                            `incidentCounts` is passed explicitly and never inferred, because this
+                            component is also rendered on the public side (see the prop note above):
+                            whether a public row could carry this must not depend on which columns a
+                            loader happened to select. */}
+                        {incidentCounts?.[r.polling_unit_id] && (
+                          <span className={`shrink-0 text-xs font-semibold ${SEVERITY_TEXT[incidentCounts[r.polling_unit_id].worst]}`}>
+                            <span aria-hidden="true">⚠</span>
+                            <span className="sr-only">
+                              {SEVERITY_LABEL[incidentCounts[r.polling_unit_id].worst]} incident reported:
+                            </span>
+                            {' '}{incidentCounts[r.polling_unit_id].count}
+                          </span>
+                        )}
                         {/* A chevron that is always there, not a hover-only one: there is no hover on a
                             tablet in a situation room. */}
                         <span aria-hidden="true" className="shrink-0 text-slate-400">›</span>
@@ -235,6 +253,13 @@ export default function WardResultsGrid({ rows, visible, offset = 0, parties, to
                 <span className="block text-xs font-normal text-slate-600">
                   {t.countedPus} of {t.totalPus} counted
                 </span>
+                {/* A count of units with a report, not a sum of anything above — the marker column has
+                    no totals row of its own, and an incident is not a quantity of votes. */}
+                {incidentPus > 0 && (
+                  <span className="block text-xs font-normal text-slate-600">
+                    {fmt(incidentPus)} with incident{incidentPus === 1 ? '' : 's'}
+                  </span>
+                )}
               </td>
               {/* One empty cell per column added above, or the totals would sit under the wrong
                   headings — silently, since nothing in a table checks that a footer lines up. */}

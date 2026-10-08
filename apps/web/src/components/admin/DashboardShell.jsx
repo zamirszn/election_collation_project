@@ -26,6 +26,8 @@ const ICONS = {
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
   bars: 'M4 6h16M4 12h16M4 18h16',
   check: 'M20 6 9 17l-5-5',
+  // A triangle with a mark in it, drawn as one path with subpaths because that is what Icon renders.
+  alert: 'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01',
 }
 
 function Icon({ name }) {
@@ -45,6 +47,10 @@ const NAV = [
     group: 'Situation room', items: [
       { to: '/admin/results', label: 'Results', icon: 'chart' },
       { to: '/admin/verify', label: 'Verify results', icon: 'check' },
+      // Deliberately next to Verify results: both are the same job — an officer reading what came in
+      // from a polling unit and deciding what to do about it. One reads the figures, the other reads
+      // what happened while they were being counted.
+      { to: '/admin/incidents', label: 'Incidents', icon: 'alert' },
     ],
   },
   {

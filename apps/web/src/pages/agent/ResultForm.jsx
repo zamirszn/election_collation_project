@@ -190,6 +190,15 @@ export default function ResultForm() {
   return (
     <Layout title={election.name}>
       <p className="mb-4 text-sm text-slate-600">{pu?.name} · {pu?.pu_code}</p>
+      {/* Offered on this page as well as on the dashboard, because this is where an agent is when they
+          notice the thing worth reporting: a figure missing from the sheet, a box that was tampered
+          with, a result the party agents would not sign. It sits above the locked-election notice
+          deliberately — an incident is reportable whether or not the figures can still be changed. */}
+      <p className="mb-4 text-sm">
+        <Link to={`/agent/incident/${eid}`} className="text-ng-dark underline">
+          Something went wrong at this polling unit? Report an incident
+        </Link>
+      </p>
       {locked && <p className="mb-4 rounded-lg bg-slate-100 p-3 text-sm">{election.is_locked ? 'This election is locked. Results can no longer be changed.' : 'These results are verified and can no longer be changed.'}</p>}
       {existing?.status === 'flagged' && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">Your officer asked for a correction: {existing.flag_reason || 'please check your figures against the sheet.'}</p>}
       {outcome?.status === 'failed' && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">Not sent: {outcome.error}</p>}
