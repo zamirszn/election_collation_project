@@ -1,3 +1,4 @@
+import { Button } from './ui/button'
 import { Navigate, useNavigate } from 'react-router-dom'
 import Layout from './Layout'
 import { useAuth, homeForRole } from '../hooks/useAuth'
@@ -25,7 +26,7 @@ export default function ProtectedRoute({ roles, children }) {
       </p>
       <p className="mt-2 text-slate-700">Contact your coordinator and tell them the account below needs a role.</p>
       <p className="mt-2 font-mono text-sm text-slate-500">{session.user?.email || session.user?.phone}</p>
-      <button className="btn mt-6" onClick={logOut}>Log out</button>
+      <Button className=" mt-6" onClick={logOut}>Log out</Button>
     </Layout>
   )
 
@@ -35,7 +36,7 @@ export default function ProtectedRoute({ roles, children }) {
         This account has been switched off, so it cannot be used to sign in to the portal. Your
         coordinator can turn it back on.
       </p>
-      <button className="btn mt-6" onClick={logOut}>Log out</button>
+      <Button className=" mt-6" onClick={logOut}>Log out</Button>
     </Layout>
   )
 

@@ -134,7 +134,7 @@ function Legend({ items }) {
 
 // A 100% stacked bar per child. Every bar is drawn the same width, so the eye compares composition
 // rather than size, and a party's stronghold shows up as a band that thickens across a run of rows —
-// which is the thing a table of fifteen numbers per row cannot show at all.
+// which is the thing a table of twenty-two numbers per row cannot show at all.
 export function PartyComparison({ children, nameKey, parties, totalsByChild, childKey, childLabel, childNoun }) {
   // String keys throughout: a party id arrives as an object key (always a string) in one place and as
   // a number in another, and mixing them silently produces an empty chart rather than an error.

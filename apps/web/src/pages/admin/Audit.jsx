@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { friendlyError } from '../../lib/messages'
@@ -55,9 +57,9 @@ export default function Audit() {
       <div className="mt-4 grid gap-3 sm:grid-cols-5">
         <select className="input" value={f.table} onChange={set('table')} aria-label="Table"><option value="">All tables</option>{TABLES.map((t) => <option key={t}>{t}</option>)}</select>
         <select className="input" value={f.action} onChange={set('action')} aria-label="Action"><option value="">All actions</option>{ACTIONS.map((t) => <option key={t}>{t}</option>)}</select>
-        <input type="date" className="input" value={f.from} onChange={set('from')} aria-label="From date" />
-        <input type="date" className="input" value={f.to} onChange={set('to')} aria-label="To date" />
-        <input className="input" placeholder="Record ID" value={f.record} onChange={set('record')} />
+        <Input type="date"  value={f.from} onChange={set('from')} aria-label="From date" />
+        <Input type="date"  value={f.to} onChange={set('to')} aria-label="To date" />
+        <Input  placeholder="Record ID" value={f.record} onChange={set('record')} />
       </div>
       <Msg msg={msg} />
       {rows === null ? <p className="mt-4 text-slate-500">Loading…</p> : rows.length === 0 ? <p className="mt-4 text-slate-600">No entries match.</p> : (
@@ -74,8 +76,8 @@ export default function Audit() {
             ))}
           </ul>
           <div className="mt-3 flex gap-2">
-            <button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
-            <button className="btn-ghost" disabled={rows.length <= PAGE} onClick={() => setPage(page + 1)}>Older</button>
+            <Button variant="outline"  disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</Button>
+            <Button variant="outline"  disabled={rows.length <= PAGE} onClick={() => setPage(page + 1)}>Older</Button>
           </div>
         </>
       )}

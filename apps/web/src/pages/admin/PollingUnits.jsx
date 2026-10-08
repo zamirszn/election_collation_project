@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { parseCsv, toCsv, downloadCsv } from '../../lib/csv'
@@ -102,14 +104,14 @@ export default function PollingUnits() {
               </div>
             )}
             {check.errors.length === 0 && check.good.length > 0 && (
-              <button className="btn mt-3" onClick={runImport} disabled={!!progress}>{progress ? `Importing ${fmt(progress.done)} of ${fmt(progress.total)}…` : `Import ${fmt(check.good.length)} polling units`}</button>
+              <Button className=" mt-3" onClick={runImport} disabled={!!progress}>{progress ? `Importing ${fmt(progress.done)} of ${fmt(progress.total)}…` : `Import ${fmt(check.good.length)} polling units`}</Button>
             )}
           </div>
         )}
       </section>
 
       <section className="mt-6">
-        <input className="input" placeholder="Search by name or PU code" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} />
+        <Input  placeholder="Search by name or PU code" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} />
         {list === null ? <p className="mt-4 text-slate-500">Loading…</p> : list.length === 0 ? <p className="mt-4 text-slate-600">No polling units found.</p> : (
           <>
             <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200">
@@ -118,8 +120,8 @@ export default function PollingUnits() {
               ))}
             </ul>
             <div className="mt-3 flex gap-2">
-              <button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-              <button className="btn-ghost" disabled={list.length <= PAGE} onClick={() => setPage(page + 1)}>Next</button>
+              <Button variant="outline"  disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+              <Button variant="outline"  disabled={list.length <= PAGE} onClick={() => setPage(page + 1)}>Next</Button>
             </div>
           </>
         )}

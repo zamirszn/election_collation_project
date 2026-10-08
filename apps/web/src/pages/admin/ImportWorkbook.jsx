@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -226,9 +227,9 @@ export default function ImportWorkbook() {
                   Imported results arrive as <strong>submitted</strong>, not verified — an officer still has to
                   check them before they appear on the public dashboard.
                 </p>
-                <button className="btn mt-3" onClick={runImport} disabled={!!progress || (locked && !force)}>
+                <Button className=" mt-3" onClick={runImport} disabled={!!progress || (locked && !force)}>
                   {progress ? `Importing ${fmt(progress.done)} of ${fmt(progress.total)}…` : `Import ${fmt(check.good.length)} polling unit${check.good.length === 1 ? '' : 's'}`}
-                </button>
+                </Button>
               </>
             )}
           </div>

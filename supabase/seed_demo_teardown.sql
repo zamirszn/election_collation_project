@@ -7,7 +7,7 @@
 -- instead, so leaving them would be two fixtures where the owner asked for one.
 --
 -- What this does NOT delete:
---   * parties — every party currently in the database is one of the fifteen real ones, and
+--   * parties — every party currently in the database is one of the twenty-two registered ones, and
 --     supabase/seed_parties.sql refreshes their names and colours in place.
 --   * any state other than "Demo State". Bayelsa is untouched, so this is safe to run before or
 --     after the register is loaded.

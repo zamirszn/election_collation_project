@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
@@ -120,13 +122,13 @@ export default function WardGrid() {
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-sm">
                 <span className="block text-slate-600">Find a polling unit</span>
-                <input className="input mt-1" type="search" value={query}
+                <Input className="mt-1" type="search" value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Code or name" aria-label="Search polling units by code or name" />
               </label>
-              <button type="button" className="btn-ghost" onClick={exportCsv} disabled={!rows.length}>
+              <Button type="button" variant="outline"  onClick={exportCsv} disabled={!rows.length}>
                 Download CSV
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -149,11 +151,11 @@ export default function WardGrid() {
 
           {pageCount > 1 && (
             <nav className="mt-4 flex items-center justify-between gap-3" aria-label="Polling unit pages">
-              <button type="button" className="btn-ghost" onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}>Previous</button>
+              <Button type="button" variant="outline"  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}>Previous</Button>
               <p className="text-sm text-slate-600">Page {page} of {pageCount}</p>
-              <button type="button" className="btn-ghost" onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                disabled={page === pageCount}>Next</button>
+              <Button type="button" variant="outline"  onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                disabled={page === pageCount}>Next</Button>
             </nav>
           )}
 

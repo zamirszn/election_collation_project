@@ -8,7 +8,7 @@ import PartyMark, { partyColor } from './PartyMark'
 //   * the strip    — the whole at a glance, no numbers
 //   * the donut    — share, when the question is "who is close to a majority"
 //   * the bars     — ranking, when the question is "how far apart are they", and the only one of the
-//                    three that stays readable with fifteen parties on it
+//                    three that stays readable with twenty-two parties on it
 //
 // Plus the table, which is where the exact figures live and where the logos and full names go.
 //

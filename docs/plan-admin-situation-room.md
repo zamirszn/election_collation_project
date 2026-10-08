@@ -209,7 +209,7 @@ this is "PUs in a ward" (a handful to ~200), not the whole register.
   header — `overflow-auto` + `max-h` handles both axes), `<table className="w-full min-w-max ...">`,
   `thead` with the house classes (`bg-slate-50 font-display text-xs font-bold uppercase
   tracking-wider text-slate-700`) and `sticky top-0 z-10`. **Freeze the first columns**
-  (`sticky left-0 z-20 bg-white`; header cell `z-30`) so PU identity stays visible across ~15 party
+  (`sticky left-0 z-20 bg-white`; header cell `z-30`) so PU identity stays visible across ~22 party
   columns.
 - **Totals row** in a sticky `tfoot`, summing over **submitted+verified only** — so admin totals
   reconcile with the public dashboard. Because an over-vote must never be netted away, the over-voting

@@ -14,6 +14,10 @@
 -- names all come from INEC. Nothing here is a real return, and the figures are generated from a hash
 -- of the polling unit code, not collected from anywhere.
 --
+-- **ADC leads in both states, at every level** — in the state totals, in all forty LGAs and in every
+-- polling unit. That is a deliberate property of the fixture rather than a modelled prediction; the
+-- weights in section 6 are chosen to guarantee it and the report at the end of the run checks it.
+--
 -- ============================================================================
 -- Why this is set-based rather than a per-unit loop
 -- ============================================================================
@@ -258,11 +262,19 @@ from ins where ins.polling_unit_id = d.pu_id;
 -- THIS IS SYNTHETIC DATA AND NOT A CLAIM ABOUT ANY REAL ELECTION. The figures below are generated
 -- from a hash of the polling unit code, not collected from anywhere.
 --
--- What is reproduced is the *shape* — a state where different areas lean different ways, and no two
--- areas share a ranking — because a comparison chart where every area has the same ordering has
--- nothing to compare. The real leanings of these two states are not being claimed, so each LGA draws
--- its own favoured party from the hash of its name: arbitrary by construction, and it says so rather
--- than pretending otherwise.
+-- ADC leads, everywhere, on purpose — in both states, in every LGA and in every polling unit. The
+-- fixture is meant to read at a glance as "one party is ahead", so the leader is not drawn per area.
+-- That is an instruction about this demo data, not a claim about Abia or Benue.
+--
+-- The race for second is where the variety lives: each LGA draws its own runner-up favourite from the
+-- hash of its name, so the comparison charts still have something to compare and the LGAs do not all
+-- rank their parties the same way. Like the drawn figures themselves, that ordering is arbitrary by
+-- construction, and it says so rather than pretending otherwise.
+--
+-- The ADC weight is arranged so that its *worst* draw still beats the *best* draw available to its
+-- strongest rival — 0.40 × 2.3 × 0.85 = 0.782 against 0.30 × 1.90 × 1.15 = 0.656 — so "ADC leads"
+-- holds at the polling-unit level and not merely in the aggregate. Move those numbers and that
+-- guarantee goes with them.
 create temp table _demo_votes (result_id uuid, party_id int, votes int) on commit drop;
 
 with u as (
@@ -271,33 +283,44 @@ with u as (
 ),
 w as (
   select u.result_id, u.val, pa.id as party_id, pa.acronym,
-         -- Flatter than a real pecking order, so that the per-LGA lean below is what decides the
-         -- leader rather than an inherited national ordering.
+         -- ADC's base is deliberately out of line with the rest of the field; see the header above.
+         -- The `else` is the tail of the register — the parties that are on the ballot and win
+         -- almost nowhere. It is a share of the field rather than a weight per party, so that
+         -- widening the register from fifteen parties to twenty-two does not quietly hand a quarter
+         -- of the vote to sixteen micro-parties.
          (case pa.acronym when 'PDP'  then 0.30 when 'APC'  then 0.26
-                          when 'LP'   then 0.22 when 'ADC'  then 0.16
-                          when 'NNPP' then 0.10 when 'APGA' then 0.08
-                          else 0.04 end)
-         -- This LGA's drawn favourite leads it; ADC is damped so the leader genuinely varies from
-         -- area to area instead of being the same party in all forty.
-       * (case when pa.acronym = (array['PDP','APC','LP','ADC','NNPP','APGA'])[
-                    1 + floor(6 * pg_temp.demo_rnd(u.election_id || ':' || u.lga_name || ':fav'))::int]
-               then 1.6 + 1.4 * pg_temp.demo_rnd(u.election_id || ':' || u.lga_name || ':lean')
-               when pa.acronym = 'ADC' then 0.45
+                          when 'LP'   then 0.22 when 'NNPP' then 0.10
+                          when 'APGA' then 0.08 when 'ADC'  then 0.40
+                          else 0.36 / greatest((select count(*) from parties) - 6, 1) end)
+         -- How far ADC is ahead varies by LGA, so the two states are not uniformly lopsided — but it
+         -- never varies far enough to lose the lead. Among everyone else, this LGA's drawn favourite
+         -- is what decides who comes second.
+       * (case when pa.acronym = 'ADC'
+               then 2.3 + 1.4 * pg_temp.demo_rnd(u.election_id || ':' || u.lga_name || ':adc')
+               when pa.acronym = (array['PDP','APC','LP','NNPP','APGA'])[
+                    1 + floor(5 * pg_temp.demo_rnd(u.election_id || ':' || u.lga_name || ':fav'))::int]
+               then 1.15 + 0.75 * pg_temp.demo_rnd(u.election_id || ':' || u.lga_name || ':lean')
                else 1.0 end)
-       * (0.72 + 0.56 * pg_temp.demo_rnd(u.election_id || ':' || u.pu_code || ':' || pa.acronym))
+         -- Narrower than the Bayelsa seed's swing, so one unit's draw cannot overturn the ordering
+         -- the two factors above establish.
+       * (0.85 + 0.30 * pg_temp.demo_rnd(u.election_id || ':' || u.pu_code || ':' || pa.acronym))
        as wt
   from u cross join parties pa
 ),
 tot as (select result_id, sum(wt) as s from w group by result_id),
 -- Largest remainder, so the party votes add up to the valid votes exactly and the
--- party-sum-equals-valid check never has to be the thing that catches the seed out. The tie-break is
--- `frac desc, party_id`, the same order the Bayelsa seed uses.
+-- party-sum-equals-valid check never has to be the thing that catches the seed out. Ties go to ADC —
+-- the same rule as the Bayelsa seed, and for the same reason: with twenty-two parties there are units
+-- with too few votes for a strict ordering, and the fixture's stated leader should take those rather
+-- than lose them to an arbitrary party_id.
 ranked as (
   select w.result_id, w.party_id,
          floor(w.val * w.wt / t.s)::int as votes,
          w.val - sum(floor(w.val * w.wt / t.s)) over (partition by w.result_id) as left_over,
          row_number() over (partition by w.result_id
-                            order by (w.val * w.wt / t.s) - floor(w.val * w.wt / t.s) desc, w.party_id) as rn
+                            order by (w.val * w.wt / t.s) - floor(w.val * w.wt / t.s) desc,
+                                     (w.acronym = 'ADC') desc,
+                                     w.party_id) as rn
   from w join tot t using (result_id)
 )
 -- Zero-vote parties are written too: a real sheet has a column for every party, and a blank cell in
@@ -354,16 +377,73 @@ from election_figures
 where election_id in (select id from elections where name in ('Abia', 'Benue'))
 order by election_id;
 
--- Which party leads each state, so a run that produced one-party sweep everywhere is visible at a
--- glance rather than only in the charts.
-select e.name as election, pa.acronym, sum(pv.votes) as votes
-from elections e
-join results r on r.election_id = e.id and r.status in ('submitted','verified')
-join party_votes pv on pv.result_id = r.id
-join parties pa on pa.id = pv.party_id
-where e.name in ('Abia', 'Benue')
-group by e.name, pa.acronym
-order by e.name, votes desc;
+-- The leaderboard for each state. ADC first is the property this fixture is built to have, so the
+-- run states it outright instead of leaving it to the charts.
+with counted as (
+  select e.name as election, pa.acronym, sum(pv.votes) as votes
+  from elections e
+  join results r on r.election_id = e.id and r.status in ('submitted','verified')
+  join party_votes pv on pv.result_id = r.id
+  join parties pa on pa.id = pv.party_id
+  where e.name in ('Abia', 'Benue')
+  group by e.name, pa.acronym
+),
+ranked as (
+  select election, acronym, votes,
+         row_number() over (partition by election order by votes desc, acronym) as rn
+  from counted
+)
+select election, rn, acronym, votes from ranked where rn <= 4 order by election, rn;
+
+-- The same claim one level down. A broken draw could still leave ADC on top of both state totals
+-- above while it lost LGAs, so the LGA-level leader is checked separately.
+with lga_counts as (
+  select e.name as election, l.name as lga, pa.acronym, sum(pv.votes) as votes
+  from elections e
+  join election_areas a on a.election_id = e.id and a.level = 'state'
+  join states s on s.id = a.area_id
+  join lgas   l on l.state_id = s.id
+  join wards  w on w.lga_id = l.id
+  join polling_units p on p.ward_id = w.id
+  join results r on r.polling_unit_id = p.id and r.election_id = e.id
+                and r.status in ('submitted','verified')
+  join party_votes pv on pv.result_id = r.id
+  join parties pa on pa.id = pv.party_id
+  where e.name in ('Abia', 'Benue')
+  group by e.name, l.name, pa.acronym
+),
+leaders as (
+  select election, lga, acronym,
+         row_number() over (partition by election, lga order by votes desc, acronym) as rn
+  from lga_counts
+)
+select election, count(*) as lgas, count(*) filter (where acronym = 'ADC') as led_by_adc
+from leaders where rn = 1 group by election order by election;
+
+-- And at the finest grain, as one number per state — polling units where ADC is not ahead. Section
+-- 6's weights are chosen to make `adc_behind` and `tied` zero; the Bayelsa fixture has units with a
+-- register of nil where no votes were cast at all and a lead is undefined, but these two states have
+-- no register to draw such a unit from.
+with rv as (
+  select e.name as election, r.id as result_id, r.valid_votes, pa.acronym, pv.votes
+  from elections e
+  join results r on r.election_id = e.id and r.status in ('submitted','verified')
+  join party_votes pv on pv.result_id = r.id
+  join parties pa on pa.id = pv.party_id
+  where e.name in ('Abia', 'Benue')
+),
+per_unit as (
+  select election, result_id, valid_votes,
+         max(votes) filter (where acronym = 'ADC')      as adc,
+         max(votes) filter (where acronym <> 'ADC')     as best_rival
+  from rv group by election, result_id, valid_votes
+)
+select election, count(*) as polling_units,
+       count(*) filter (where adc >  best_rival) as adc_leading,
+       count(*) filter (where adc =  best_rival) as tied,
+       count(*) filter (where adc <  best_rival) as adc_behind,
+       count(*) filter (where valid_votes = 0)   as no_votes_cast
+from per_unit group by election order by election;
 
 -- The planted cases, so the run says out loud where each one landed and that there is no register for
 -- the over-accredited check to compare against.

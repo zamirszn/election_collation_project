@@ -106,7 +106,7 @@ Bayelsa. **Two consequences worth knowing:**
   The date (`2027-02-06`, in the future) is now the only in-app signal that these are not real returns.
   Dated future elections cannot be read as the 2023 governorship, but if these ever face the public,
   the names should carry a demo marker again.
-- 15 parties (`supabase/seed_parties.sql`): `A AA ADC ADP APM APGA APC NRM PRP LP NNPP PDP SDP YPP ZLP`.
+- 22 parties (`supabase/seed_parties.sql`): `A AA AAC ADC ADP APC APGA APM APP BP DLA LP NDC NDP NNPP NRM PDP PRP SDP YP YPP ZLP`.
 
 ### The three states, measured
 

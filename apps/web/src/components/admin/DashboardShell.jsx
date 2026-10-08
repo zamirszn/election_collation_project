@@ -113,13 +113,13 @@ export default function DashboardShell({ title, subtitle, actions, children }) {
   )
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <a href="#main" className="skip-link">Skip to content</a>
 
       {/* Sidebar. Fixed from `lg` up; below that it is a drawer, because a 256 px sidebar on a
           360 px phone leaves nothing for the table it is meant to be navigating. */}
       <aside id="admin-sidebar"
-        className={`fixed inset-y-0 left-0 z-50 w-64 overflow-y-auto bg-ng-deep px-3 py-5 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+        className={`fixed inset-y-0 left-0 z-50 w-64 overflow-y-auto bg-slate-950 px-3 py-5 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-2">
           {brand}
           <button type="button" className="rounded-lg p-2 text-white/70 hover:bg-white/10 lg:hidden"
@@ -136,9 +136,9 @@ export default function DashboardShell({ title, subtitle, actions, children }) {
       {open && <button type="button" className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} />}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 px-4 py-3">
-            <button type="button" className="rounded-lg border border-slate-300 p-2 text-slate-700 lg:hidden"
+            <button type="button" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 lg:hidden"
               onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} aria-controls="admin-sidebar">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={ICONS.bars} /></svg>
             </button>
@@ -152,14 +152,14 @@ export default function DashboardShell({ title, subtitle, actions, children }) {
                 <span className="block font-medium leading-tight text-slate-800">{profile?.full_name}</span>
                 <span className="block text-xs leading-tight text-slate-500">Administrator</span>
               </span>
-              <button onClick={logOut} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <button onClick={logOut} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 Log out
               </button>
             </div>
           </div>
         </header>
 
-        <main id="main" className="px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+        <main id="main" className="px-4 py-6 sm:px-7 sm:py-8">{children}</main>
       </div>
     </div>
   )

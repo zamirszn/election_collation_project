@@ -13,6 +13,11 @@
 -- come from INEC via data/fetch-register.mjs. Nothing in this file is a real return, the election is
 -- named "Demo ...", and its date is in the future so it cannot be read as the 2023 governorship.
 --
+-- **ADC leads at every level** — the state total, all eight LGAs, all 105 wards, and every polling
+-- unit that cast a vote. That is a deliberate property of the fixture rather than a modelled
+-- prediction; the weights and the tie-break in section 3 are chosen to produce it, and section 4
+-- reports whether they did.
+--
 -- The situations it plants are deliberate, so that each branch of the situation room can be looked
 -- at rather than argued about:
 --
@@ -21,17 +26,33 @@
 --   * officer-flagged units, one per LGA    -> excluded from the totals, and said so
 --   * over-voted units                      -> recorded, kept IN the totals, flagged red
 --   * an over-accredited unit               -> recorded, kept IN the totals, flagged red
---   * fifteen parties                       -> enough columns for the grid to need frozen columns
+--   * twenty-two parties                    -> enough columns for the grid to need frozen columns
 --
--- To remove it without removing the geography: supabase/seed_demo_teardown.sql, or
---   delete from elections where name = 'Demo Governorship — Bayelsa';
+-- To remove it without removing the geography: supabase/seed_demo_teardown.sql, or delete the
+-- election this fixture is scoped to (the whole of Bayelsa) — note that the election's *name* is
+-- editable in the console and no longer says "Demo", so the scope row is the reliable handle.
 
 -- ============ 0. Guards ============
+-- The election this file fills in, resolved from its state-level scope row rather than from its name.
+-- The name is editable in the console and has already been changed once, which quietly turned the
+-- name-based lookups this file used to do into no-ops.
+create temp table _demo_election (id int) on commit drop;
+insert into _demo_election (id)
+select e.id
+from elections e
+join election_areas a on a.election_id = e.id and a.level = 'state'
+join states s on s.id = a.area_id and s.name = 'BAYELSA';
+
 do $$
-declare n_pus int;
+declare n int; n_pus int;
 begin
-  if not exists (select 1 from elections where name = 'Demo Governorship — Bayelsa') then
-    raise exception 'Run supabase/seed_demo_scope.sql first: it creates the demo election';
+  select count(*) into n from _demo_election;
+  if n = 0 then
+    raise exception 'No election is scoped to the whole of Bayelsa. '
+                    'Run supabase/seed_demo_scope.sql first: it creates the demo election.';
+  end if;
+  if n > 1 then
+    raise exception '% elections are scoped to Bayelsa; this fixture fills in exactly one.', n;
   end if;
   select count(*) into n_pus from polling_units;
   if n_pus < 2000 then
@@ -100,9 +121,12 @@ declare
   rid       uuid;
   tot_w     double precision;
   left_over int;
+  adc_id    int;
+  adc_votes int;
+  best_rival int;
   n_reported int := 0;
 begin
-  for e in select id from elections where name = 'Demo Governorship — Bayelsa' loop
+  for e in select id from _demo_election loop
     -- Regenerate from scratch, so re-running this file is a reset rather than a second layer.
     delete from results where election_id = e.id;
 
@@ -168,7 +192,11 @@ begin
              (case pa.acronym when 'ADC'  then 0.45 when 'PDP'  then 0.22 when 'APC'  then 0.13
                               when 'LP'   then 0.07 when 'NNPP' then 0.04 when 'APGA' then 0.03
                               when 'SDP'  then 0.02 when 'ADP'  then 0.02 when 'YPP'  then 0.02
-                              else 0.01 end)
+                              -- The tail of the register: on the ballot, winning almost nowhere. A
+                              -- share of the field rather than a weight per party, so that widening
+                              -- the register from fifteen parties to twenty-two does not hand the
+                              -- micro-parties a tenth of the vote between them.
+                              else 0.08 / greatest((select count(*) from parties) - 9, 1) end)
            * (case u.lga_name
                 -- Each LGA pulls the ranking its own way, so no two areas share an ordering. The
                 -- multiplier is small enough that it moves the places beneath ADC, not ADC itself.
@@ -195,9 +223,17 @@ begin
       from parties pa;
 
       select sum(weight) into tot_w from _demo_alloc;
+      select id into adc_id from parties where acronym = 'ADC';
 
       -- Largest remainder, so the party votes add up to the valid votes exactly and the
       -- party-sum-equals-valid check never has to be the thing that catches the seed out.
+      --
+      -- Ties go to ADC. A handful of Bayelsa's polling units have a register of nil or one, which
+      -- leaves them two votes or none at all to split between twenty-two parties — fewer votes than
+      -- parties, so the arithmetic can genuinely tie. Resolving those in ADC's favour is what keeps
+      -- the fixture's stated property ("ADC leads") true down to the polling unit instead of only in
+      -- the aggregate. It cannot manufacture a lead where no votes were cast at all, and the report
+      -- at the end of this file names those units rather than hiding them.
       update _demo_alloc set votes = floor(val * weight / tot_w)::int, frac = 0;
       update _demo_alloc set frac = (val * weight / tot_w) - votes;
 
@@ -205,7 +241,33 @@ begin
       if left_over > 0 then
         update _demo_alloc a set votes = a.votes + 1
         where a.party_id in (
-          select b.party_id from _demo_alloc b order by b.frac desc, b.party_id limit left_over);
+          select b.party_id
+          from _demo_alloc b
+          join parties pa on pa.id = b.party_id
+          order by b.frac desc, (pa.acronym = 'ADC') desc, b.party_id
+          limit left_over);
+      end if;
+
+      -- A unit can hold fewer valid votes than there are parties on the ballot, and then proportion
+      -- alone cannot produce a leader at all: two votes shared between twenty-two parties is 1-1, not
+      -- 2-0. The fixture exists to show a leading party, so in whichever units the split above failed
+      -- to give ADC one, ADC takes a bare majority and the remaining votes are shared out among the
+      -- others by the same remainders. Nothing is invented — the unit's valid votes are unchanged,
+      -- only the split within it, so the party-sum-equals-valid check still holds. A unit with no
+      -- valid votes at all is left alone: there is nothing there to lead, and section 4 names it.
+      select votes into adc_votes from _demo_alloc where party_id = adc_id;
+      select coalesce(max(votes), 0) into best_rival from _demo_alloc where party_id <> adc_id;
+      if val > 0 and adc_votes <= best_rival then
+        update _demo_alloc set votes = 0 where party_id <> adc_id;
+        update _demo_alloc set votes = (val / 2) + 1 where party_id = adc_id;
+        left_over := val - ((val / 2) + 1);
+        if left_over > 0 then
+          update _demo_alloc a set votes = a.votes + 1
+          where a.party_id in (
+            select b.party_id from _demo_alloc b
+            where b.party_id <> adc_id
+            order by b.frac desc, b.party_id limit left_over);
+        end if;
       end if;
 
       -- ---- the result itself ----
@@ -264,7 +326,53 @@ select name, election_type, election_date,
        registered_voters, accredited_voters, valid_votes, rejected_votes, total_votes_cast,
        over_voting_pus, over_voting_votes, over_accredited_pus
 from election_figures
-where election_id = (select id from elections where name = 'Demo Governorship — Bayelsa');
+where election_id = (select id from _demo_election);
+
+-- ADC leads, and this is where a run that broke that says so. The per-unit numbers are the ones that
+-- matter: a state total can still put ADC on top while individual units went the other way. Ties are
+-- resolved to ADC in section 3, so what remains here is the units with no votes to lead — named
+-- rather than counted, because "ADC did not lead" and "nobody voted" are different facts.
+with rv as (
+  select r.id as result_id, r.polling_unit_id, r.valid_votes, pa.acronym, pv.votes
+  from results r
+  join party_votes pv on pv.result_id = r.id
+  join parties pa on pa.id = pv.party_id
+  where r.election_id = (select id from _demo_election)
+    and r.status in ('submitted', 'verified')
+),
+per_unit as (
+  select result_id, polling_unit_id, valid_votes,
+         max(votes) filter (where acronym =  'ADC') as adc,
+         max(votes) filter (where acronym <> 'ADC') as best_rival
+  from rv group by result_id, polling_unit_id, valid_votes
+)
+select count(*)                                        as polling_units,
+       count(*) filter (where adc >  best_rival)       as adc_leading,
+       count(*) filter (where adc =  best_rival)       as tied,
+       count(*) filter (where adc <  best_rival)       as adc_behind,
+       count(*) filter (where valid_votes = 0)         as no_votes_cast
+from per_unit;
+
+-- The units behind the "no votes cast" figure above, so they can be checked against the register
+-- rather than taken on trust.
+with rv as (
+  select r.id as result_id, r.polling_unit_id, r.valid_votes, pa.acronym, pv.votes
+  from results r
+  join party_votes pv on pv.result_id = r.id
+  join parties pa on pa.id = pv.party_id
+  where r.election_id = (select id from _demo_election)
+    and r.status in ('submitted', 'verified')
+),
+per_unit as (
+  select result_id, polling_unit_id, valid_votes,
+         max(votes) filter (where acronym =  'ADC') as adc,
+         max(votes) filter (where acronym <> 'ADC') as best_rival
+  from rv group by result_id, polling_unit_id, valid_votes
+)
+select p.pu_code, p.registered_voters, u.valid_votes, u.adc, u.best_rival
+from per_unit u join polling_units p on p.id = u.polling_unit_id
+where u.adc <= u.best_rival
+order by u.valid_votes, p.pu_code;
 
 -- The planted cases, so the run says out loud where each one landed.
 select c.kind, p.pu_code, p.name, w.name as ward, l.name as lga, r.status,
@@ -277,5 +385,5 @@ join polling_units p on p.pu_code = c.pu_code
 join wards w on w.id = p.ward_id
 join lgas  l on l.id = w.lga_id
 left join results r on r.polling_unit_id = p.id
-  and r.election_id = (select id from elections where name = 'Demo Governorship — Bayelsa')
+  and r.election_id = (select id from _demo_election)
 order by c.kind, p.pu_code;

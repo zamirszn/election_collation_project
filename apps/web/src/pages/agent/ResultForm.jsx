@@ -1,3 +1,5 @@
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Layout from '../../components/Layout'
@@ -136,7 +138,7 @@ export default function ResultForm() {
     if (notFound) return (
       <Layout title="Nothing to enter here">
         <p className="text-slate-700">{notFound}</p>
-        <Link to="/agent" className="btn mt-6">Back to my polling unit</Link>
+        <Button variant="default" asChild className="mt-6"><Link to="/agent" className="mt-6">Back to my polling unit</Link></Button>
       </Layout>
     )
     if (loadError) return (
@@ -145,8 +147,8 @@ export default function ResultForm() {
         <p className="mt-3 text-sm text-slate-600">
           Nothing you have already typed is lost — anything saved on this phone stays here and sends by itself.
         </p>
-        <button className="btn mt-6 w-full" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
-        <Link to="/agent" className="btn-ghost mt-3 w-full">Back to my polling unit</Link>
+        <Button className=" mt-6 w-full" onClick={() => setAttempt((a) => a + 1)}>Try again</Button>
+        <Button variant="outline" asChild className="mt-3 w-full"><Link to="/agent" className="mt-3 w-full">Back to my polling unit</Link></Button>
       </Layout>
     )
     if (loading) return <Layout><p className="text-slate-500">Loading…</p></Layout>
@@ -155,7 +157,7 @@ export default function ResultForm() {
     return (
       <Layout title="Could not open the form">
         <p className="text-slate-700">This page could not be opened. Go back and try again.</p>
-        <Link to="/agent" className="btn mt-6">Back to my polling unit</Link>
+        <Button variant="default" asChild className="mt-6"><Link to="/agent" className="mt-6">Back to my polling unit</Link></Button>
       </Layout>
     )
   }
@@ -173,13 +175,13 @@ export default function ResultForm() {
           <p className="text-lg font-semibold">No network right now. Your results and photos are saved on this phone and will send automatically.</p>
         )}
       </div>
-      <Link to="/agent" className="btn mt-4">Back to my polling unit</Link>
+      <Button variant="default" asChild className="mt-4"><Link to="/agent" className="mt-4">Back to my polling unit</Link></Button>
     </Layout>
   )
 
   const numericField = (label, value, onChange, hint) => (
     <label className="block text-sm font-medium">{label}
-      <input className="input mt-1" inputMode="numeric" pattern="[0-9]*" value={value} onChange={onChange}
+      <Input className="mt-1" inputMode="numeric" pattern="[0-9]*" value={value} onChange={onChange}
         disabled={locked} aria-invalid={badNumber(value) ? 'true' : undefined} />
       {hint && <span className="mt-1 block text-xs font-normal text-slate-500">{hint}</span>}
     </label>
@@ -196,7 +198,7 @@ export default function ResultForm() {
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
           <p className="font-semibold">There are no parties to record votes for yet.</p>
           <p className="mt-1 text-sm">An administrator has to add the parties for this election first. Tell your coordinator, then come back to this page.</p>
-          <Link to="/agent" className="btn mt-4">Back to my polling unit</Link>
+          <Button variant="default" asChild className="mt-4"><Link to="/agent" className="mt-4">Back to my polling unit</Link></Button>
         </div>
       ) : (
       <>
@@ -228,7 +230,7 @@ export default function ResultForm() {
           <label key={p.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
             {p.logo_url ? <img src={p.logo_url} alt="" className="h-10 w-10 object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: p.color || '#475569' }}>{p.acronym.slice(0, 4)}</span>}
             <span className="flex-1 text-sm font-medium">{p.acronym}<span className="block text-xs font-normal text-slate-500">{p.name}</span></span>
-            <input className="input w-28" inputMode="numeric" pattern="[0-9]*" aria-label={`${p.acronym} votes`}
+            <Input className="w-28" inputMode="numeric" pattern="[0-9]*" aria-label={`${p.acronym} votes`}
               value={form.partyVotes[p.id] ?? ''} onChange={setParty(p.id)} disabled={locked}
               aria-invalid={badNumber(form.partyVotes[p.id]) ? 'true' : undefined} />
           </label>
@@ -246,7 +248,7 @@ export default function ResultForm() {
 
       {!locked && (
         <div className="mt-8">
-          <button className="btn w-full" disabled={!canSend} onClick={send}>{sending ? 'Submitting…' : existing ? 'Submit corrected results' : 'Submit results'}</button>
+          <Button className=" w-full" disabled={!canSend} onClick={send}>{sending ? 'Submitting…' : existing ? 'Submit corrected results' : 'Submit results'}</Button>
           {slow && (
             <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               <p className="font-semibold">Still sending — you can leave this page.</p>

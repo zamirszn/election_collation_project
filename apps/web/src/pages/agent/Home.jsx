@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../../components/Layout'
@@ -80,7 +81,7 @@ export default function AgentHome() {
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
           <p className="font-semibold">{friendlyError(error, 'load your page')}</p>
-          <button className="btn-ghost mt-3" disabled={syncing} onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+          <Button variant="outline" className="mt-3" disabled={syncing} onClick={() => setAttempt((a) => a + 1)}>Try again</Button>
         </div>
       )}
 
@@ -131,7 +132,7 @@ export default function AgentHome() {
                 <span className={`shrink-0 rounded-full px-3 py-1 text-sm ${statusOf(r).tone}`}>{statusOf(r).label}</span>
               </div>
               {r?.status === 'flagged' && <p className="mt-2 text-sm text-red-700">Reason: {r.flag_reason || 'Your officer reviewed this result.'}</p>}
-              <Link to={`/agent/results/${e.id}`} className="btn mt-3 w-full">{!r ? 'Enter results' : r.status === 'verified' || e.is_locked ? 'View results' : 'Edit results'}</Link>
+              <Button variant="default" asChild className="mt-3 w-full"><Link to={`/agent/results/${e.id}`} className="mt-3 w-full">{!r ? 'Enter results' : r.status === 'verified' || e.is_locked ? 'View results' : 'Edit results'}</Link></Button>
             </li>
           )
         })}
