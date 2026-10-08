@@ -1,60 +1,12 @@
 import { Link, useParams } from 'react-router-dom'
 import PartyResults from '../../components/PartyResults'
+import ChildResultsGrid from '../../components/admin/ChildResultsGrid'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
 import { QualityPanel } from '../../components/admin/Analytics'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
-import { fmt, pct } from '../../lib/areas'
-import { ADMIN_LEVELS, loadAdminArea, num, partyTotals } from '../../lib/resultLevels'
-
-function ChildRow({ cfg, eid, child }) {
-  const total = num(child.total_pus)
-  const reported = num(child.reported_pus)
-  const verified = num(child.verified_pus)
-  const over = num(child.over_voting_pus)
-  const overAcc = num(child.over_accredited_pus)
-  const flagged = num(child.flagged_pus)
-
-  return (
-    <li>
-      <Link to={cfg.childPath(eid, child)}
-        className="flex items-start justify-between gap-3 p-4 hover:bg-slate-50 focus-visible:bg-slate-50">
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{child[cfg.childNameKey]}</span>
-          {/* N1: every row carries its own figures, so a level can be read without descending. */}
-          <span className="text-sm text-slate-600">
-            {fmt(reported)} of {fmt(total)} polling units reported · {fmt(verified)} verified ({pct(verified, total)}%)
-          </span>
-          <span className="mt-0.5 block text-sm text-slate-600">
-            {fmt(child.total_votes_cast)} votes cast · {fmt(child.valid_votes)} valid · {fmt(child.rejected_votes)} rejected
-          </span>
-          {(over > 0 || overAcc > 0 || flagged > 0) && (
-            <span className="mt-1.5 flex flex-wrap gap-2 text-xs">
-              {over > 0 && (
-                <span className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-800">
-                  {fmt(over)} over-voted
-                </span>
-              )}
-              {overAcc > 0 && (
-                <span className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-800">
-                  {fmt(overAcc)} over-accredited
-                </span>
-              )}
-              {flagged > 0 && (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-900">
-                  {fmt(flagged)} flagged, excluded
-                </span>
-              )}
-            </span>
-          )}
-        </span>
-        {/* A persistent affordance, not a hover one: there is no hover in the mobile WebView. */}
-        <span aria-hidden="true" className="shrink-0 text-slate-400">›</span>
-      </Link>
-    </li>
-  )
-}
+import { ADMIN_LEVELS, groupByChild, loadAdminArea, num, partyTotals } from '../../lib/resultLevels'
 
 export default function ResultsArea({ level }) {
   const { eid, id } = useParams()
@@ -74,11 +26,25 @@ export default function ResultsArea({ level }) {
 
   const title = level === 'election' ? (e?.name ?? 'Election') : (f?.[cfg.nameKey] ?? 'Loading…')
 
+  // The children's party breakdown, nested once. It comes from the roll-up view one level below this
+  // one, which is what makes the per-party columns agree with the tables they sit beside.
+  const byChild = groupByChild(data?.childTotalsRows, cfg.childTotalsKey)
+
+  // The footer of the table below: this area's own figures, and its own party totals. The children's
+  // rows cannot supply these — a child's votes are the child's, and adding them up on screen would
+  // put a number in the footer that no database figure backs.
+  const totals = f && {
+    registered: num(f.registered_voters), accredited: num(f.accredited_voters),
+    valid: num(f.valid_votes), rejected: num(f.rejected_votes), cast: num(f.total_votes_cast),
+    countedPus: num(f.reported_pus), totalPus: num(f.total_pus),
+    overVotingPus: num(f.over_voting_pus),
+    partyVotes: partyTotals(data?.totalsRows, 'votes'),
+  }
+
   return (
-    <AdminPage>
-      <DrilldownCrumbs election={e} crumbs={crumbs} />
+    <AdminPage title={title}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <DrilldownCrumbs election={e} crumbs={crumbs} />
         {updatedAt && <p className="text-xs text-slate-500">Updated {updatedAt.toLocaleTimeString()}</p>}
       </div>
 
@@ -132,9 +98,16 @@ export default function ResultsArea({ level }) {
               <Link to="/admin/polling-units" className="underline">Add or import polling units</Link>.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
-              {data.children.map((c) => <ChildRow key={c[cfg.childKey]} cfg={cfg} eid={eid} child={c} />)}
-            </ul>
+            <>
+              <p className="mb-3 text-sm text-slate-600">
+                Click any row to open it. The total row covers this {cfg.childNoun} — the whole of it,
+                not the rows above it.
+              </p>
+              <ChildResultsGrid rows={data.children} parties={data.parties} votesByChild={byChild}
+                nameKey={cfg.childNameKey} childKey={cfg.childKey} nameLabel={cfg.childLabel}
+                to={(r) => cfg.childPath(eid, r)} totals={totals}
+                caption={`Results for every ${cfg.childNoun} here, one row each, with a total row`} />
+            </>
           )}
         </>
       )}

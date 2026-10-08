@@ -9,6 +9,7 @@ import Export from './Export'
 import Results from './Results'
 import ElectionResults from './ElectionResults'
 import ResultsArea from './ResultsArea'
+import PuResult from './PuResult'
 import WardGrid from './WardGrid'
 import ImportWorkbook from './ImportWorkbook'
 import Geography from './Geography'
@@ -37,6 +38,9 @@ export default function AdminRoutes() {
       <Route path="results/:eid/state/:id" element={<ResultsArea level="state" />} />
       <Route path="results/:eid/lga/:id" element={<ResultsArea level="lga" />} />
       <Route path="results/:eid/ward/:id" element={<WardGrid />} />
+      {/* One polling unit, still inside the console. Rows in the tables above open here, not on the
+          public `/pu/:id`, which leaves the console and hides flagged and unverified results. */}
+      <Route path="results/:eid/pu/:id" element={<PuResult />} />
       <Route path="import" element={<ImportWorkbook />} />
 
       <Route path="*" element={<Navigate to="/admin" replace />} />

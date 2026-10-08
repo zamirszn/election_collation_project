@@ -15,6 +15,10 @@ export const num = (v) => Number(v ?? 0)
 // listed beneath it. They are different columns, and using `key` for both silently gives every child
 // the same React key (they all share the election id).
 export const ADMIN_LEVELS = {
+  // No route renders the election level any more: opening an election goes straight to its local
+  // governments, which is the shortest list that answers "where is this being counted" (see
+  // pages/admin/ElectionResults.jsx). The entry stays because the level is real — a state screen is
+  // still reachable from an LGA's breadcrumb — and because the shape here is what documents it.
   election: {
     figures: 'election_figures', key: 'election_id',
     // `nameKey` names the area itself, `childNameKey` names the rows listed beneath it. For the
