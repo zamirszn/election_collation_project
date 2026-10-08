@@ -1,6 +1,5 @@
 import { Button } from '../../components/ui/button'
 import { Link } from 'react-router-dom'
-import Layout from '../../components/Layout'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
@@ -46,8 +45,8 @@ export default function Results() {
     <AdminPage title="Results">
       {updatedAt && <p className="-mt-2 mb-2 text-xs text-slate-500">Updated {updatedAt.toLocaleTimeString()}</p>}
       <p className="text-slate-600">
-        Every election, with how far the count has got. Open one to work down through its states,
-        local governments, wards and polling units.
+        Every election, with how far the count has got. Open one to see its polling units and what
+        each party has polled so far.
       </p>
 
       {error && (

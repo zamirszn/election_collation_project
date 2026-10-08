@@ -2,12 +2,11 @@ import { Link, useParams } from 'react-router-dom'
 import PartyResults from '../../components/PartyResults'
 import DrilldownCrumbs from '../../components/admin/DrilldownCrumbs'
 import { FiguresSummary, FigureWarnings } from '../../components/admin/FiguresSummary'
-import ResultCharts from '../../components/admin/ResultCharts'
-import { Leaderboard, PartyComparison, QualityPanel } from '../../components/admin/Analytics'
+import { QualityPanel } from '../../components/admin/Analytics'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { fmt, pct } from '../../lib/areas'
-import { ADMIN_LEVELS, groupByChild, loadAdminArea, num, partyTotals } from '../../lib/resultLevels'
+import { ADMIN_LEVELS, loadAdminArea, num, partyTotals } from '../../lib/resultLevels'
 
 function ChildRow({ cfg, eid, child }) {
   const total = num(child.total_pus)
@@ -75,12 +74,6 @@ export default function ResultsArea({ level }) {
 
   const title = level === 'election' ? (e?.name ?? 'Election') : (f?.[cfg.nameKey] ?? 'Loading…')
 
-  // The children's party breakdown, nested once here rather than in each chart, so the comparison
-  // chart and the leaderboard cannot disagree about which votes belong to which child.
-  const byChild = groupByChild(data?.childTotalsRows, cfg.childTotalsKey)
-  const charts = { children: data?.children, nameKey: cfg.childNameKey, parties: data?.parties,
-    totalsByChild: byChild, childKey: cfg.childTotalsKey, childLabel: cfg.childLabel, childNoun: cfg.childNoun }
-
   return (
     <AdminPage>
       <DrilldownCrumbs election={e} crumbs={crumbs} />
@@ -126,15 +119,11 @@ export default function ResultsArea({ level }) {
           <h2 className="mb-3 mt-8 text-lg font-semibold">Votes by party</h2>
           <PartyResults parties={data.parties} totals={partyTotals(data.totalsRows, 'votes')} />
 
-          {data.children.length > 0 && (
-            <>
-              <h2 className="mt-8 text-lg font-semibold">Progress and turnout</h2>
-              <ResultCharts rows={data.children} nameKey={cfg.childNameKey}
-                unitLabel={cfg.childLabel.toLowerCase()} />
-              <PartyComparison {...charts} />
-              <Leaderboard {...charts} />
-            </>
-          )}
+          {/* A "Progress and turnout" block stood here: a reporting bar chart, a party comparison
+              across the children, and a leaderboard. All three were removed from every level of the
+              situation room — the children list below already carries each child's reported and
+              verified counts, its votes cast, and its flags, which is what those charts plotted. The
+              components are still in the repo if the charts come back. */}
 
           <h2 className="mb-3 mt-8 text-lg font-semibold">{cfg.childLabel}</h2>
           {data.children.length === 0 ? (

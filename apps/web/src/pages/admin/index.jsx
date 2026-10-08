@@ -7,6 +7,7 @@ import Users from './Users'
 import Audit from './Audit'
 import Export from './Export'
 import Results from './Results'
+import ElectionResults from './ElectionResults'
 import ResultsArea from './ResultsArea'
 import WardGrid from './WardGrid'
 import ImportWorkbook from './ImportWorkbook'
@@ -25,11 +26,14 @@ export default function AdminRoutes() {
       <Route path="audit" element={<Audit />} />
       <Route path="export" element={<Export />} />
 
-      {/* The situation room: election → state → local government → ward → polling unit.
-          Every level is a real URL, so the Android back button and a shared link both work.
-          React Router ranks by specificity, so `results/:eid` does not shadow the deeper paths. */}
+      {/* The situation room. Opening an election lands on its polling units — the table is the point
+          of the page, and the states/LGAs/wards above it are reachable from the ward named on each
+          row. `results/:eid` therefore renders ElectionResults, not the generic area page the two
+          levels below it still use. Every level is a real URL, so the Android back button and a
+          shared link both work; React Router ranks by specificity, so the deeper paths are not
+          shadowed. */}
       <Route path="results" element={<Results />} />
-      <Route path="results/:eid" element={<ResultsArea level="election" />} />
+      <Route path="results/:eid" element={<ElectionResults />} />
       <Route path="results/:eid/state/:id" element={<ResultsArea level="state" />} />
       <Route path="results/:eid/lga/:id" element={<ResultsArea level="lga" />} />
       <Route path="results/:eid/ward/:id" element={<WardGrid />} />

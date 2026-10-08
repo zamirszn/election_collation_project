@@ -5,6 +5,11 @@ import { fmt } from '../../lib/areas'
 // count is in, and is the turnout believable. The third chart — votes by party — is
 // components/PartyResults.jsx used unchanged, so it is not repeated here.
 //
+// NOT CURRENTLY RENDERED. It was taken off every level of the situation room — the election page, the
+// state and LGA pages, and the ward grid — along with Analytics.jsx, because the tables beneath them
+// already carry every figure the charts plotted, row by row. The file is kept so the charts can come
+// back by importing them again; nothing else imports it.
+//
 // Every figure is a percentage, not a count. A ward of 4 polling units and a ward of 200 drawn as
 // raw counts look like different countries; as percentages they are comparable, and the counts stay
 // in the tooltip where they cannot mislead.
