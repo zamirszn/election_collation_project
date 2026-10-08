@@ -29,10 +29,20 @@ export function AuthProvider({ children }) {
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
 
-  const signIn = (identifier, password) => {
+  const signIn = async (identifier, password) => {
     // Agents may log in with phone or email.
     const creds = identifier.includes('@') ? { email: identifier, password } : { phone: normalizePhone(identifier), password }
-    return supabase.auth.signInWithPassword(creds)
+    const res = await supabase.auth.signInWithPassword(creds)
+    if (res.error) return res
+    // The profile arrives on onAuthStateChange a tick later, which is too late for the caller to act
+    // on: without this it has no role to navigate by and everyone ends up on the public home. Read it
+    // here and hand it back, so the one who knows the destination is the one who just signed in.
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', res.data.user.id).maybeSingle()
+    // A failed read is not an account without a role. Say so, rather than sending a signed-in person
+    // to the screen that tells them to ask an administrator for one.
+    if (error) return { error }
+    setProfile(data ?? null)
+    return { ...res, profile: data ?? null }
   }
   const signOut = () => supabase.auth.signOut()
 
