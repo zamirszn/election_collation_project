@@ -72,7 +72,7 @@ state — and against a state whose register is missing.
 
 ### How the demos were built
 
-Not through the admin UI. Four committed, idempotent SQL seeds applied by an **untracked** runner:
+Not through the admin UI. Six committed, idempotent SQL seeds applied by an **untracked** runner:
 
 | Piece | Path | Notes |
 |---|---|---|
@@ -80,12 +80,23 @@ Not through the admin UI. Four committed, idempotent SQL seeds applied by an **u
 | Bayelsa results | `supabase/seed_demo_results.sql` | 281 lines; per-unit loop; deterministic via `pg_temp.demo_rnd(seed)` over `md5()` |
 | Abia + Benue election + scope | `supabase/seed_demo_scope_abia_benue.sql` | Same shape, same date |
 | Abia + Benue results | `supabase/seed_demo_results_abia_benue.sql` | **Set-based**, not a loop — see below |
+| Nasarawa election + scope | `supabase/seed_demo_scope_nasarawa.sql` | Same shape, same date |
+| Nasarawa results | `supabase/seed_demo_results_nasarawa.sql` | Set-based; **keyed on the scope row, not the election name**, and its planted cases are derived from the register |
 | Runner | `/tmp/m1-apply/apply.mjs` | **Not in the repo** — a direct `pg.Client` with the pinned Supabase CA |
 
-**The two results seeds are deliberately separate.** Bayelsa keeps the original loop, which is fine at
-2,244 units and is the fixture screenshots already compare against; the new file covers only Abia and
-Benue and never reads or writes Bayelsa. Two files cannot disagree about one election, which is what a
-single generalised seed would have risked.
+**The results seeds are deliberately separate.** Bayelsa keeps the original loop, which is fine at
+2,244 units and is the fixture screenshots already compare against; the other two files cover only their
+own states and never read or write each other's. Two files cannot disagree about one election, which is
+what a single generalised seed would have risked.
+
+**Nasarawa departs from the Abia/Benue file in two ways, both deliberate.** It keys every query on the
+state-level scope row rather than on `elections.name` — the Abia/Benue file looks its elections up as
+`'Abia'` and `'Benue'` while the scope seed creates them as `'Demo Governorship — Abia'`, so it only
+runs if they were renamed by hand in the console. And it *derives* its planted cases (first polling
+unit by code in each LGA, kind rotating) rather than listing codes, because Nasarawa's register is not
+in this repository. Whether INEC publishes a per-unit register for Nasarawa is unknown at the time of
+writing, so both cases are handled: accreditation is drawn as a share of the register where one exists
+and directly where none does, and over-accreditation is planted only in the first case.
 
 Live state, verified by direct query:
 
