@@ -9,7 +9,8 @@ import PartyTotals from '../../components/admin/PartyTotals'
 import AdminPage from './AdminPage'
 import { useLive } from '../../hooks/useLive'
 import { supabase } from '../../lib/supabase'
-import { toCsv, downloadCsv } from '../../lib/csv'
+import { downloadSheet } from '../../lib/sheetFile'
+import SheetDownload from '../../components/admin/SheetDownload'
 import { fmt } from '../../lib/areas'
 import { partyTotals } from '../../lib/resultLevels'
 import { worstSeverity } from '../../lib/incidents'
@@ -76,11 +77,17 @@ export default function WardGrid() {
   const crumbs = f ? [{ label: f.state_name, to: `/admin/results/${eid}/state/${f.state_id}` },
     { label: f.lga_name, to: `/admin/results/${eid}/lga/${f.lga_id}` }] : []
 
-  const exportCsv = () => {
+  const exportSheet = async (format = 'xlsx') => {
     try {
       const name = data?.election?.name ?? 'election'
-      downloadCsv(`results-${slug(name)}-${slug(f?.ward_name ?? 'ward')}-${new Date().toISOString().slice(0, 10)}.csv`,
-        toCsv(wardCsvRows(filtered, data.parties)))
+      // Only the rows on screen — the search box is a filter over the export too, which is what an
+      // officer looking at one polling unit expects from the button beside it.
+      await downloadSheet({
+        filename: `results-${slug(name)}-${slug(f?.ward_name ?? 'ward')}-${new Date().toISOString().slice(0, 10)}`,
+        sheetName: f?.ward_name ?? 'Ward',
+        rows: wardCsvRows(filtered, data.parties),
+        format,
+      })
       setMsg({ text: `Exported ${fmt(filtered.length)} polling unit${filtered.length === 1 ? '' : 's'}.` })
     } catch (e) {
       setMsg({ bad: true, text: 'The file could not be prepared. Try again.' })
@@ -127,9 +134,7 @@ export default function WardGrid() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Code or name" aria-label="Search polling units by code or name" />
               </label>
-              <Button type="button" variant="outline"  onClick={exportCsv} disabled={!rows.length}>
-                Download CSV
-              </Button>
+              <SheetDownload onDownload={exportSheet} disabled={!rows.length} />
             </div>
           </div>
 

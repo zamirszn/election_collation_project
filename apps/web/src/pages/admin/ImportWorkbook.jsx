@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
 import { supabase } from '../../lib/supabase'
-import { parseCsv, toCsv, downloadCsv } from '../../lib/csv'
-import { readWorkbook, recordsFromGrid } from '../../lib/xlsx'
-import { REQUIRED, validate, firstUsableSheet } from '../../lib/importRows'
+import { readSheetFile, downloadSheet, SHEET_ACCEPT, FILE_ERROR } from '../../lib/sheetFile'
+import SheetDownload from '../../components/admin/SheetDownload'
+import { validateWorkbook } from '../../lib/importRows'
+import { wardSheets, wardHeadings } from '../../lib/wardSheet'
 import { fmt } from '../../lib/areas'
 import { friendlyError } from '../../lib/messages'
 import AdminPage, { Msg } from './AdminPage'
@@ -21,6 +22,11 @@ import AdminPage, { Msg } from './AdminPage'
 // SheetJS build on npm carries CVE-2023-30533. Which one a file is, is decided by its bytes rather
 // than its name, because an admin who exported from Excel and then renamed the file is not making a
 // mistake worth refusing.
+//
+// A workbook is read whole. The owner's are a tab per ward — twelve in the one sent on 2026-10-15 —
+// and the officers fill them in a ward at a time, so the template hands one back per ward and the
+// upload takes every tab at once. Picking a tab is no longer a step, because doing it twelve times per
+// LGA is the thing this file exists to avoid.
 
 // The page PostgREST will hand back at most — verified against this database rather than assumed. An
 // unpaged call to election_result_template returns `content-range: 0-999/*`: a thousand rows, and no
@@ -37,11 +43,11 @@ const PAGE = 1000
 // than handing over a sheet that looks complete. (Measured: a 14,664-unit election takes about 22s.)
 const MAX_PAGES = 500
 
-// The template's own columns: what identifies the row, then where it sits, then what to fill in. The
-// first six are reference — the importer reads the first and ignores the rest — and they are spelled
-// exactly as lib/importRows.js knows them, because a heading it does not recognise is a fatal error
-// rather than a column quietly left out.
-const TEMPLATE_HEAD = ['pu_code', 'pu_name', 'ward', 'lga', 'state', 'registered_voters', 'accredited_voters', 'rejected_votes']
+// The template's own columns live in lib/wardSheet.js, because the shape is the owner's rather than
+// this page's: one tab per ward, with the headings the collation officers already fill in (S/N, RA,
+// PU, DELIM, NO OF REG. VOTERS, NO. ACCREDITED VOTERS, the party columns, and the four the sheet works
+// out itself). That shape is handed out *and* read back, so it is one file's business, not a page's.
+// `rows` below is the same workbook flattened for the CSV link, which cannot hold tabs.
 
 const slug = (s) => String(s ?? 'election').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
@@ -90,7 +96,6 @@ export default function ImportWorkbook() {
   const [election, setElection] = useState('')
   const [file, setFile] = useState(null)
   const [book, setBook] = useState(null)
-  const [sheetIndex, setSheetIndex] = useState(0)
   const [reading, setReading] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [templating, setTemplating] = useState(false)
@@ -116,12 +121,12 @@ export default function ImportWorkbook() {
   const locked = chosen?.is_locked
   const inScope = progressByElection[Number(election)]
 
-  // Every sheet is read once and kept, so switching tabs re-checks locally instead of asking the
-  // admin to pick the file again.
-  const check = useMemo(
-    () => (book ? validate(book[sheetIndex].headers, book[sheetIndex].rows, acronyms) : null),
-    [book, sheetIndex, acronyms],
-  )
+  // Every tab is read once and kept, so the whole workbook is checked in one pass — see
+  // `validateWorkbook`, which also catches a polling unit that appears on two tabs.
+  const check = useMemo(() => (book ? validateWorkbook(book, acronyms) : null), [book, acronyms])
+  // Whether an error line has to say which tab it came from. One tab is the common case and the word
+  // would only be noise.
+  const multiTab = (check?.tabs?.length ?? 0) > 1
 
   const resetFile = () => { setBook(null); setFile(null); setProgress(null) }
 
@@ -130,28 +135,15 @@ export default function ImportWorkbook() {
     if (!f) return
     setReading(true)
     try {
-      const buf = await f.arrayBuffer()
-      const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength))
-      // Decided by the bytes, not the extension: a spreadsheet renamed to .csv, or the other way
-      // round, is a thing that happens and is not worth an error message.
-      if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('OLD_XLS')
-      const sheets = head[0] === 0x50 && head[1] === 0x4b
-        ? (await readWorkbook(buf)).map((s) => ({ name: s.name, ...recordsFromGrid(s.rows, acronyms) }))
-        : [{ name: f.name, ...parseCsv(await f.text()) }]
-
-      if (!sheets.length) throw new Error('NO_SHEETS')
-      setBook(sheets)
-      setSheetIndex(firstUsableSheet(sheets))
+      setBook(await readSheetFile(f, acronyms))
       setFile(f.name)
     } catch (err) {
-      const known = { OLD_XLS: 'OLD_XLS', NO_SHEETS: 'NO_SHEETS', NOT_XLSX: 'NOT_XLSX', NO_INFLATE: 'NO_INFLATE' }
-      if (known[err.message]) setMsg({ bad: true, text: FILE_ERROR[err.message] })
-      else setMsg({ bad: true, text: friendlyError(err, 'read that file') })
+      setMsg({ bad: true, text: FILE_ERROR[err.message] ?? friendlyError(err, 'read that file') })
     }
     setReading(false)
   }, [acronyms])
 
-  const template = async () => {
+  const template = async (format = 'xlsx') => {
     setMsg(null); setTemplating(true)
     try {
       const rows = []
@@ -172,16 +164,34 @@ export default function ImportWorkbook() {
         setTemplating(false)
         return setMsg({ bad: true, text: 'This election covers no polling units, so there is nothing to fill in. Set its scope on the Elections page first.' })
       }
-      const csv = toCsv([
-        [...TEMPLATE_HEAD, ...acronyms],
-        // Blank where the admin has to write, not zero: a 0 in every row of a half-finished sheet
-        // would import as a real result saying nobody voted.
-        ...rows.map((r) => [r.pu_code, r.pu_name, r.ward, r.lga, r.state, r.registered_voters ?? '', '', '', ...acronyms.map(() => '')]),
-      ])
-      downloadCsv(`results-template-${slug(chosen?.name)}.csv`, csv)
+
+      // A ward name is not unique on its own — every LGA in a state has a "CENTRAL" — so where two
+      // wards of this election share a name the tab carries its LGA too. Excel also refuses two tabs
+      // with the same name, and `writeXlsx` settles anything still colliding.
+      const lgAsByName = new Map()
+      for (const r of rows) {
+        if (!lgAsByName.has(r.ward)) lgAsByName.set(r.ward, new Set())
+        lgAsByName.get(r.ward).add(r.lga)
+      }
+      const tabName = (r) => (lgAsByName.get(r.ward).size > 1 ? `${r.ward} (${r.lga})` : r.ward)
+      const sheets = wardSheets({ units: rows, acronyms, tabName })
+
+      await downloadSheet({
+        filename: `results-template-${slug(chosen?.name)}`,
+        // The spreadsheet is the owner's shape — one tab per ward, headings and all — and the flat
+        // `rows` is the same workbook for the CSV link, which has nowhere to put a second tab.
+        sheets,
+        rows: [
+          wardHeadings(acronyms),
+          // Blank where the admin has to write, not zero: a 0 in every row of a half-finished sheet
+          // would import as a real result saying nobody voted.
+          ...rows.map((r) => ['', r.ward, r.pu_name, r.pu_code, r.registered_voters ?? '', '', ...acronyms.map(() => ''), '', '', '', '']),
+        ],
+        format,
+      })
       setMsg(more
         ? { bad: true, text: `Downloaded the first ${fmt(rows.length)} polling units, but this election has more than the ${fmt(MAX_PAGES * PAGE)} the template builder will fetch in one go. Do not import this file — report it, because the export needs to be split.` }
-        : { text: `Template downloaded: ${fmt(rows.length)} polling unit${rows.length === 1 ? '' : 's'} for ${chosen?.name}. Fill in accredited voters, rejected votes and one column per party, then upload it back here.` })
+        : { text: `Template downloaded: ${fmt(rows.length)} polling unit${rows.length === 1 ? '' : 's'} for ${chosen?.name}, on ${fmt(sheets.length)} tab${sheets.length === 1 ? '' : 's'} — one per ward. Fill in accredited voters, rejected votes and one column per party, then upload it back here.` })
     } catch (err) {
       setMsg({ bad: true, text: friendlyError(err, 'build the template') })
     }
@@ -221,7 +231,8 @@ export default function ImportWorkbook() {
         back. A <strong>.xlsx</strong>, <strong>.xlsm</strong> or <strong>.csv</strong> works — the sheet's own
         headings, <span className="font-mono text-xs">DELIM</span> and{' '}
         <span className="font-mono text-xs">NO. ACCREDITED VOTERS</span> and the rest, are understood as they
-        are. Nothing is saved until you press Import.
+        are. Nothing is saved until you press Import. The template is one tab per ward, the shape the ward
+        sheets are already filled in; uploading a workbook reads every tab at once.
       </p>
 
       <Msg msg={msg} />
@@ -257,16 +268,21 @@ export default function ImportWorkbook() {
       {/* 2 — the template */}
       <Step n={2} title="Download the template" done={false} disabled={!election}
         hint={election
-          ? `One row per polling unit this election covers${inScope ? ` (${fmt(inScope)})` : ''}, already carrying its code, name and where it sits. Fill in the figure columns and leave the rest alone.`
+          ? `One tab per ward${inScope ? `, ${fmt(inScope)} polling units in all` : ''}, each row already carrying its code, name and register. Fill in the figure columns and leave the rest alone — the sheet works out its own totals.`
           : 'Choose an election first.'}>
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="lg" variant="outline" onClick={template} disabled={templating || acronyms.length === 0}
-            className="h-12 border-2 border-ng bg-white px-6 text-base font-bold text-ng-dark shadow-md hover:bg-ng-soft hover:text-ng-deep">
-            <Icon d={ICON.download} />
-            {templating ? 'Building the template…' : `Download template${inScope ? ` — ${fmt(inScope)} units` : ''}`}
-          </Button>
+          <SheetDownload
+            onDownload={template}
+            busy={templating}
+            busyLabel="Building the template…"
+            label={`Download template${inScope ? ` — ${fmt(inScope)} units` : ''}`}
+            disabled={acronyms.length === 0}
+            size="lg"
+            buttonClassName="h-12 border-2 border-ng bg-ng px-6 text-base font-bold shadow-md"
+          />
           <span className="text-sm text-slate-500">
-            Opens in Excel, Google Sheets or LibreOffice. Keep it as a spreadsheet, or save it as CSV — both upload here.
+            Opens in Excel, Google Sheets or LibreOffice, with a tab per ward. The CSV link gives the same
+            rows as one flat sheet, for the cases where that is what is wanted — both upload here.
           </span>
         </div>
         {acronyms.length === 0 && (
@@ -279,13 +295,13 @@ export default function ImportWorkbook() {
 
       {/* 3 — the filled-in sheet */}
       <Step n={3} title="Upload the completed sheet" done={!!book} disabled={!election}
-        hint={election ? 'Drag the file in, or choose it. A workbook with several tabs is read tab by tab — you pick which one.' : 'Choose an election first.'}>
+        hint={election ? 'Drag the file in, or choose it. A workbook with a tab per ward is read whole — every ward at once, so nothing has to be imported ward by ward.' : 'Choose an election first.'}>
         <div
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); onFile(e.dataTransfer.files?.[0]) }}
           className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? 'border-ng bg-ng-soft' : 'border-slate-300 bg-slate-50'}`}>
-          <input ref={picker} type="file" className="hidden" accept=".csv,.xlsx,.xlsm,text/csv"
+          <input ref={picker} type="file" className="hidden" accept={SHEET_ACCEPT}
             onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
           <Icon d={ICON.file} className="mx-auto h-8 w-8 text-slate-400" />
           <p className="mt-2 text-sm text-slate-600">{dragging ? 'Drop it here' : 'Drop a spreadsheet here, or'}</p>
@@ -297,19 +313,6 @@ export default function ImportWorkbook() {
           <p className="mt-3 text-xs text-slate-500">.xlsx · .xlsm · .csv</p>
           {file && <p className="mt-3 text-sm font-medium text-ng-dark">Loaded: <span className="font-mono">{file}</span></p>}
         </div>
-
-        {book && book.length > 1 && (
-          <label className="mt-3 block max-w-md text-sm font-medium">
-            Which tab?
-            <select className="input mt-1 h-11" value={sheetIndex} onChange={(e) => setSheetIndex(Number(e.target.value))}>
-              {book.map((s, i) => (
-                <option key={`${s.name}-${i}`} value={i}>
-                  {s.name}{REQUIRED.every((h) => s.headers.includes(h)) ? '' : ' — not a results sheet'}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </Step>
 
       {/* 4 — check it and send it */}
@@ -324,7 +327,42 @@ export default function ImportWorkbook() {
 
         {check && !check.fatal && (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            {/* A workbook of ward tabs is read whole, so the admin needs to see at a glance which ward
+                still has a problem — the alternative is one total that says "3 to fix" and no way to
+                find them. Shown only when there is more than one tab: on a single sheet it would be a
+                table of one row repeating the figures underneath it. */}
+            {multiTab && (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="p-2 font-bold">Ward</th>
+                      <th className="p-2 text-right font-bold">Ready</th>
+                      <th className="p-2 text-right font-bold">To fix</th>
+                      <th className="p-2 text-right font-bold">Skipped</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {check.tabs.map((t) => (
+                      <tr key={t.name} className="border-t border-slate-100">
+                        <td className="p-2 font-medium text-slate-800">{t.name}</td>
+                        <td className="p-2 text-right tabular-nums">{fmt(t.good)}</td>
+                        <td className={`p-2 text-right tabular-nums ${t.errors ? 'font-semibold text-red-700' : 'text-slate-400'}`}>{fmt(t.errors)}</td>
+                        <td className="p-2 text-right tabular-nums text-slate-500">{fmt(t.unfilled + t.totals)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {check.skipped.length > 0 && (
+              <p className="mt-2 text-sm text-slate-500">
+                Not a results sheet, so not read: {check.skipped.map((n) => <span key={n} className="font-medium text-slate-700">{n} </span>)}
+              </p>
+            )}
+
+            <div className={`grid gap-3 sm:grid-cols-3 ${multiTab ? 'mt-3' : ''}`}>
               <Figure label="Ready to import" value={fmt(check.good.length)} tone={check.good.length ? 'good' : 'plain'} />
               <Figure label="Problems to fix" value={fmt(check.errors.length)} tone={check.errors.length ? 'bad' : 'plain'} />
               <Figure label="Rows skipped" value={fmt(check.unfilled + check.totals)} tone="plain" />
@@ -344,7 +382,11 @@ export default function ImportWorkbook() {
             {check.errors.length > 0 && (
               <div role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
                 <p className="font-medium">Fix these in the file, then choose it again. Nothing has been imported.</p>
-                <ul className="mt-1 list-disc pl-5">{check.errors.slice(0, 10).map((e) => <li key={e.line}>Row {e.line}: {e.text}</li>)}</ul>
+                <ul className="mt-1 list-disc pl-5">
+                  {check.errors.slice(0, 10).map((e, i) => (
+                    <li key={`${e.sheet}-${e.line}-${i}`}>{multiTab ? `${e.sheet}, row ${e.line}` : `Row ${e.line}`}: {e.text}</li>
+                  ))}
+                </ul>
                 {check.errors.length > 10 && <p className="mt-1">…and {check.errors.length - 10} more.</p>}
               </div>
             )}
@@ -376,13 +418,6 @@ export default function ImportWorkbook() {
       </p>
     </AdminPage>
   )
-}
-
-const FILE_ERROR = {
-  OLD_XLS: 'That is an old .xls file. Open it in Excel and save it as .xlsx (or as CSV), then upload that — .xls is a different format and cannot be read here.',
-  NOT_XLSX: 'That file is not a spreadsheet I can read. Save it as .xlsx or .csv and try again.',
-  NO_SHEETS: 'That workbook has no sheets in it.',
-  NO_INFLATE: 'This browser is too old to open a spreadsheet. Save the sheet as CSV and upload that instead.',
 }
 
 function Figure({ label, value, tone }) {

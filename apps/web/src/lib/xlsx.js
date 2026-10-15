@@ -87,19 +87,28 @@ const colIndex = (ref) => {
 
 function sheetRows(xml, strings) {
   const rows = []
-  for (const rm of xml.matchAll(/<row[^>]*r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g)) {
+  // A styled but empty cell is written as `<c r="A24" s="13"/>`, and a formatted sheet is full of
+  // them: the owner's ward sheets carry 25,783. Reading one as an opening tag made the pattern
+  // swallow every cell after it up to the next `</c>` — so `D24`'s value was filed under `A24` and
+  // the rest of the row shifted a column left, which is how a TOTAL row lost the word "Total" and
+  // became a row of figures with no code. Both self-closing forms are matched as what they are:
+  // empty. (An empty `<row .../>` is the same story, and Excel writes those for blank rows too.)
+  for (const rm of xml.matchAll(/<row[^>]*?r="(\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const row = []
-    for (const cm of rm[2].matchAll(/<c([^>]*)>([\s\S]*?)<\/c>/g)) {
+    for (const cm of rm[2]?.matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g) ?? []) {
       const attrs = cm[1]
+      const body = cm[2] ?? ''
       const ref = /r="([A-Z]+\d+)"/.exec(attrs)
       if (!ref) continue
       const at = colIndex(ref[1])
       const type = /t="([^"]+)"/.exec(attrs)?.[1]
       let v = ''
       if (type === 'inlineStr') {
-        for (const t of cm[2].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) v += decode(t[1])
+        for (const t of body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) v += decode(t[1])
       } else {
-        const vm = /<v>([\s\S]*?)<\/v>/.exec(cm[2])
+        // A formula cell carries its cached result in `<v>` beside the `<f>`, so this reads the value
+        // Excel last calculated — which is the number the sheet shows.
+        const vm = /<v>([\s\S]*?)<\/v>/.exec(body)
         if (vm) v = type === 's' ? (strings[Number(vm[1])] ?? '') : decode(vm[1])
       }
       while (row.length < at) row.push('')
@@ -173,11 +182,16 @@ const bare = (h) => h.replace(/[^a-z0-9]/g, '')
 const normalise = (h) => String(h ?? '').trim().toLowerCase().replace(/\s+/g, '_')
 // Which row of the sheet holds the headings. Row 1 in some of the workbooks and row 2 in others
 // (PRD R8), so it is found rather than assumed: the first row carrying a polling-unit-code column,
-// under whichever of the two names that column happens to have.
+// under whichever of its names that column happens to have.
+//
+// "Whichever name" is asked of ALIAS rather than spelled out here, because the two drift: the table
+// maps `pollingunitcode`, and a check that only knew `pucode` and `delim` discarded the entire grid
+// for a sheet headed "Polling Unit Code" — reporting every required column missing, on a file that
+// had all of them. `pucode` is the canonical name and is not a key in ALIAS, so it is named too.
 function headerRow(rows) {
   for (let i = 0; i < Math.min(rows.length, 20); i++) {
     const bare_cells = (rows[i] ?? []).map((c) => bare(normalise(c)))
-    if (bare_cells.includes('pucode') || bare_cells.includes('delim')) return i
+    if (bare_cells.some((b) => b === 'pucode' || ALIAS.get(b) === 'pu_code')) return i
   }
   return -1
 }

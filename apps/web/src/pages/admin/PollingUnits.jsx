@@ -3,7 +3,8 @@ import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { parseCsv, toCsv, downloadCsv } from '../../lib/csv'
+import { readSheetFile, downloadSheet, SHEET_ACCEPT, FILE_ERROR } from '../../lib/sheetFile'
+import SheetDownload from '../../components/admin/SheetDownload'
 import { friendlyError } from '../../lib/messages'
 import { fmt } from '../../lib/areas'
 import Pager from '../../components/admin/Pager'
@@ -72,11 +73,19 @@ export default function PollingUnits() {
 
   // The import finishes and sends the admin back here with a note; the list has to pick that up.
 
+  // A spreadsheet or a CSV, decided by the file's own bytes rather than by the picker. Any tab that
+  // validates is used, so a workbook with a cover sheet in front of the data still imports.
   const onFile = async (f) => {
     setMsg(null); setProgress(null); setCheck(null); setFile(f ?? null)
     if (!f) return
-    const { headers, rows } = parseCsv(await f.text())
-    setCheck(validate(headers, rows))
+    try {
+      const sheets = await readSheetFile(f)
+      const sheet = sheets.find((s) => !validate(s.headers, s.rows).fatal) ?? sheets[0]
+      setCheck(validate(sheet.headers, sheet.rows))
+    } catch (e) {
+      setFile(null)
+      setMsg({ bad: true, text: FILE_ERROR[e.message] ?? friendlyError(e, 'read that file') })
+    }
   }
 
   const clearFile = () => { if (fileRef.current) fileRef.current.value = ''; setFile(null); setCheck(null) }
@@ -115,7 +124,12 @@ export default function PollingUnits() {
     setMsg({ text: `${form.name.trim()} saved.` }); setForm(null); loadStats(); loadList()
   }
 
-  const template = () => downloadCsv('polling_units_template.csv', toCsv([REQUIRED, ['Lagos', 'Ikeja', 'Ward 01', '25-10-01-001', 'Primary School I', 1250]]))
+  const template = (format = 'xlsx') => downloadSheet({
+    filename: 'polling_units_template',
+    sheetName: 'Polling units',
+    rows: [REQUIRED, ['Lagos', 'Ikeja', 'Ward 01', '25-10-01-001', 'Primary School I', 1250]],
+    format,
+  })
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE))
 
@@ -124,17 +138,17 @@ export default function PollingUnits() {
       <Msg msg={msg} />
 
       <section className="mt-4 rounded-2xl border border-slate-200 p-4">
-        <h2 className="font-semibold">Import from CSV</h2>
+        <h2 className="font-semibold">Import from a spreadsheet</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Columns: <code>{REQUIRED.join(', ')}</code>. A code that already exists is updated.
+          Columns: <code>{REQUIRED.join(', ')}</code>. A code that already exists is updated. A .csv works too.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="default" onClick={() => fileRef.current?.click()}>
-            {file ? file.name : 'Choose a CSV file'}
+            {file ? file.name : 'Choose a file'}
           </Button>
-          <Button variant="outline" onClick={template}>Download template</Button>
+          <SheetDownload onDownload={template} label="Download template" />
           {file && <Button variant="ghost" onClick={clearFile}>Clear</Button>}
-          <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only"
+          <input ref={fileRef} type="file" accept={SHEET_ACCEPT} className="sr-only"
             onChange={(e) => onFile(e.target.files[0])} />
         </div>
 
