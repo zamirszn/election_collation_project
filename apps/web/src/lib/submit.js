@@ -28,6 +28,42 @@ export async function sendSubmission(item, puCode) {
   return resultId
 }
 
+// The console's way into `results`. An administrator enters a unit's figures from a desk — the
+// agent's phone died, the sheet came in on paper, or the unit never had an agent — so the polling
+// unit is a parameter rather than something read off the caller's profile, and the work is done in
+// front of a screen that is online.
+//
+// That is why this one does not queue. `sendSubmission` writes to IndexedDB first because an agent in
+// a school compound has no signal; an administrator on a laptop does, and a background retry loop
+// they cannot see would only make a failure harder to explain.
+//
+// A photo that fails does not throw. By the time the images are attempted the figures are already
+// saved, and throwing here would tell the administrator the opposite — that nobody's numbers went in.
+// So the failures are counted and handed back for the caller to say out loud. Submitting again is
+// safe: the RPC upserts, the object path is content-addressed, and the images that already landed are
+// skipped.
+export async function sendAdminResult({ electionId, pollingUnitId, figures, partyVotes, images, puCode }) {
+  const { data: resultId, error } = await supabase.rpc('admin_submit_result', {
+    p_election_id: electionId,
+    p_polling_unit_id: pollingUnitId,
+    p_accredited: figures.accredited,
+    p_valid: figures.valid,
+    p_rejected: figures.rejected,
+    p_party_votes: partyVotes,
+  })
+  if (error) throw error
+
+  let imagesFailed = 0
+  for (const img of images ?? []) {
+    const path = `${puCode}/${resultId}/${img.sha256}.jpg`
+    const { error: upErr } = await supabase.storage.from('result-sheets').upload(path, img.blob, { contentType: 'image/jpeg', upsert: false })
+    if (upErr && Number(upErr.statusCode) !== 409 && !/exists/i.test(upErr.message)) { imagesFailed++; continue }
+    const { error: insErr } = await supabase.from('result_images').insert({ result_id: resultId, storage_path: path, sha256: img.sha256 })
+    if (insErr && insErr.code !== '23505') imagesFailed++
+  }
+  return { resultId, imagesFailed }
+}
+
 // A report of something that happened at a polling unit, sent now or when the phone gets signal.
 //
 // Same shape as `sendSubmission` — the row first, the photos after it, every step tolerating being run
