@@ -111,7 +111,7 @@ The three workbooks (one per LGA, one sheet per ward, one row per polling unit) 
 The constraint removed to allow this is `check (total_votes_cast <= accredited_voters)` on `results`. Note that Postgres names both of that table's remaining multi-column checks `results_check` and `results_check1`, so the migration drops by discovered name and must not guess — dropping the wrong one would remove the arithmetic guard instead.
 
 **Requirements**
-- R7. The importer's columns `state, lga, ward, pu_code, pu_name, registered_voters` match the first columns of these sheets. A conversion script in `data/` turns a sheet into import CSV when real data is ready.
+- R7. The importer's columns `state, lga, ward, pu_code, pu_name, registered_voters` match the first columns of these sheets. The console reads a sheet directly (S9), so the conversion script in `data/` is how the **register** is loaded from the sample workbooks, not a step the collation officer performs.
 - R8. The conversion skips TOTAL rows and handles the header sitting on row 1 or row 2.
 - R9. The sheets use a fixed set of party columns. The platform keeps parties in the `parties` table so the list can change by election (see Q7).
 - R10. Real register files stay outside the repo unless the owner approves committing them (Q6).
@@ -207,7 +207,7 @@ Section 6.7 describes the public, no-login flow, which is built. The **situation
 | Polling unit level | A list of units with a status | A spreadsheet grid, one row per unit, matching the workbook in 6.3 |
 | Charts | Party totals and progress | Votes by party, reporting progress and turnout at **every** level, plus party strength and the leading party across the level's children |
 | Geography | Read-only | Fully editable |
-| Import | None | Workbook-derived CSV import |
+| Import | None | Workbook (.xlsx/.xlsm) or CSV import, with the election's register as the template |
 
 **Routes.** `/admin/results` (all elections), then `/admin/results/:eid`, `/admin/results/:eid/state/:id`, `/admin/results/:eid/lga/:id`, `/admin/results/:eid/ward/:id`. The election is a path segment, not a query parameter, so every level is linkable and the Android back button works.
 
@@ -221,7 +221,7 @@ Section 6.7 describes the public, no-login flow, which is built. The **situation
 - S6. Officer-flagged results are visible but excluded from totals, and the grid states how many were excluded and how many votes they hold — otherwise a ward looks finished when it is not.
 - S7. N6 applies here too: an unreported unit shows its register details and "Awaiting result", never zeros. Where registered voters are unknown (R12), it shows "not available" and turnout is omitted rather than shown as zero.
 - S8. Geography is editable in the admin console: add, rename and delete states, LGAs, wards and polling units. A delete is refused with a plain-language reason when children or results exist.
-- S9. A workbook-derived CSV can be imported into an election, resolving polling units by their code and parties by their acronym, and refusing unknown parties rather than inventing them. The import reports data-quality problems as a review list (R14).
+- S9. A workbook (`.xlsx`/`.xlsm`) or CSV can be imported into an election, resolving polling units by their code and parties by their acronym, and refusing unknown parties rather than inventing them. The import reports data-quality problems as a review list (R14). Three things make it usable by a collation officer rather than by a developer: the template the console offers **is the election's own register** — one row per polling unit in scope, already carrying its code and geography — so a sheet is filled in rather than typed out; a workbook is read directly, so the conversion script in `data/` is a convenience for the register load rather than a step the officer has to run; and the sheet's own headings (`DELIM`, `NO. ACCREDITED VOTERS`, `REJECT VOTERS`, `CHECK FOR OVER VOTING`) are understood as they are, because those are the headings the officer's sheet already has. Anything written in the sheet that is **not** understood — a column that is neither a party nor a known reference column — stops the import rather than being ignored, since the totals are derived from the columns that are read and a silently dropped party column would understate every figure without looking wrong.
 - S10. **These screens are admin-only.** The new database views over `results` serve flagged rows, so they must be created with `security_invoker = true` — the existing roll-up views are plain views that run with the owner's rights and bypass row-level security, which is exactly why they filter `status` themselves. Getting this wrong leaks flagged results to every role the view is granted to.
 - S11. S8's deletes must also warn when the area is referenced by an election's scope, since `election_areas` holds area ids without a foreign key and would otherwise keep a pointer to a row that no longer exists.
 

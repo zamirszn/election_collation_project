@@ -1,128 +1,191 @@
-import { Button } from '../../components/ui/button'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Button } from '../../components/ui/button'
 import { supabase } from '../../lib/supabase'
 import { parseCsv, toCsv, downloadCsv } from '../../lib/csv'
+import { readWorkbook, recordsFromGrid } from '../../lib/xlsx'
+import { REQUIRED, validate, firstUsableSheet } from '../../lib/importRows'
 import { fmt } from '../../lib/areas'
+import { friendlyError } from '../../lib/messages'
 import AdminPage, { Msg } from './AdminPage'
 
-const REQUIRED = ['pu_code', 'accredited_voters', 'rejected_votes']
+// Loading results for a ward, or for a whole election, from the sheet the collation officer filled in.
+//
+// The page is four steps in the order they are done, each one shut until the one before it is
+// answered: choose the election, download that election's register as a sheet, fill it in, upload it
+// back. It used to be a pair of fields and a paragraph of instructions, which left the admin to work
+// out that the template was the register and that the file had to be converted to CSV first.
+//
+// Both file types are read here. A .csv goes through lib/csv.js; a .xlsx is read by lib/xlsx.js,
+// which is the browser twin of data/xlsx.mjs and exists for the reason recorded there — the only
+// SheetJS build on npm carries CVE-2023-30533. Which one a file is, is decided by its bytes rather
+// than its name, because an admin who exported from Excel and then renamed the file is not making a
+// mistake worth refusing.
+
+// The page PostgREST will hand back at most — verified against this database rather than assumed. An
+// unpaged call to election_result_template returns `content-range: 0-999/*`: a thousand rows, and no
+// error to say the rest were left behind. So the template is fetched a page at a time and joined, or a
+// 3,256-unit election would quietly hand out a sheet covering its first 1,000 units.
+//
+// `.range()` is the right tool, and the obvious alternative is a trap: postgrest-js 2.x turns
+// `range(from, to)` into `?offset=&limit=` query parameters, whereas a `Range` *header* on a POST is
+// ignored by PostgREST — it returns rows 0-999 on every request, which pages flawlessly and repeats the
+// first page forever. Both were tried against this database; only what `.range()` sends advances.
+const PAGE = 1000
+// A stop for a runaway loop rather than a limit anybody should reach: 500 pages is half a million
+// polling units, and Nigeria has about 176,000. Should it ever be reached the download says so, rather
+// than handing over a sheet that looks complete. (Measured: a 14,664-unit election takes about 22s.)
+const MAX_PAGES = 500
+
+// The template's own columns: what identifies the row, then where it sits, then what to fill in. The
+// first six are reference — the importer reads the first and ignores the rest — and they are spelled
+// exactly as lib/importRows.js knows them, because a heading it does not recognise is a fatal error
+// rather than a column quietly left out.
+const TEMPLATE_HEAD = ['pu_code', 'pu_name', 'ward', 'lga', 'state', 'registered_voters', 'accredited_voters', 'rejected_votes']
+
+const slug = (s) => String(s ?? 'election').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+// Rows per import call. `import_ward_results` validates every row before writing any of it, so a batch
+// is all-or-nothing and a mistake at row 4 of a ward costs 500 rows rather than 3,000. It also keeps
+// each request's JSON body small enough not to be the slow part on a weak connection.
 const CHUNK = 500
 
-// Columns a converted sheet may legitimately carry that this importer does not use, because they are
-// either read back from the app (the polling unit's name and register live in the geography tables)
-// or are the sheet's own arithmetic. Anything else has to be a party, and is checked as one.
-//
-// The same sheet spells these differently depending on how it reached us. data/workbook-to-csv.mjs
-// emits clean names, but an admin who exports a ward sheet from Excel by hand gets the sheet's own
-// headings, where "NO OF REG. VOTERS" arrives as `no_of_reg._voters` — parseCsv lower-cases and turns
-// spaces into underscores, but leaves full stops and slashes alone. So the comparison drops
-// punctuation: `bare()` reduces both sides to letters and digits, and neither spelling has to be
-// maintained here. No party acronym collides with any of these once punctuation-carrying ones are
-// stripped, and a party is only ever matched through the party list anyway.
-const bare = (h) => h.replace(/[^a-z0-9]/g, '')
-const IGNORED = new Set([
-  's/n', 'sn', 'ra', 'pu', 'pu_name', 'polling_unit', 'polling_unit_code', 'delim',
-  'ward', 'lga', 'state', 'polling_unit_name',
-  'registered_voters', 'no_of_reg_voters', 'no_reg_voters', 'no_of_registered_voters',
-  'no_accredited_voters', 'no_of_accredited_voters',
-  'valid_votes', 'valid_voters', 'reject_voters', 'rejected_votes',
-  'total_votes_cast', 'total_voter_cast', 'check_for_over_voting', 'over_voting', 'remarks',
-].map(bare))
+function Icon({ d, className = '' }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d={d} />
+    </svg>
+  )
+}
+const ICON = {
+  download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 21h16',
+  file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5',
+  check: 'M20 6 9 17l-5-5',
+}
 
-// The whole file is checked before anything is sent, so a mistake costs a re-pick rather than a
-// half-imported ward.
-function validate(headers, rows, acronyms) {
-  const missing = REQUIRED.filter((h) => !headers.includes(h))
-  if (missing.length) {
-    return { fatal: `Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. The file needs ${REQUIRED.join(', ')}, plus one column per party.` }
-  }
-
-  const known = new Set(acronyms.map((a) => a.toLowerCase()))
-  const partyCols = headers.filter((h) => known.has(h))
-  // A column that is neither a party nor a known-external one is almost always a party acronym that
-  // was typed differently, or a party that has not been set up yet. Ignoring it would drop real
-  // votes from the total without anything looking wrong, because the valid-vote figure is derived
-  // from these columns rather than compared against them. So it is an error, not a warning.
-  const unknown = headers.filter((h) => !known.has(h) && !IGNORED.has(bare(h)) && !REQUIRED.includes(h))
-  if (unknown.length) {
-    return {
-      fatal: `This file has column${unknown.length > 1 ? 's' : ''} I do not recognise: ${unknown.join(', ')}. `
-        + 'If they are parties, add them on the Parties page first — otherwise their votes would be silently dropped. '
-        + `Known parties: ${acronyms.join(', ')}.`,
-    }
-  }
-  if (partyCols.length === 0) {
-    return { fatal: `This file has no party columns. It needs one column per party, named by acronym (${acronyms.join(', ')}).` }
-  }
-
-  const seen = new Set()
-  const good = []
-  const errors = []
-  for (const r of rows) {
-    const e = []
-    const code = (r.pu_code ?? '').trim()
-    if (!code) e.push('pu_code is empty')
-    else if (seen.has(code)) e.push('pu_code appears twice in this file')
-
-    for (const h of ['accredited_voters', 'rejected_votes']) {
-      if (!/^\d+$/.test((r[h] ?? '').trim())) e.push(`${h} must be a whole number`)
-    }
-
-    const partyVotes = {}
-    for (const h of partyCols) {
-      const v = (r[h] ?? '').trim()
-      // Blank counts as zero: a sheet that leaves a party's cell empty means no votes for it, and
-      // demanding an explicit 0 in every empty cell of a 12-party sheet would be needless friction.
-      if (v === '') { partyVotes[h.toUpperCase()] = 0; continue }
-      if (!/^\d+$/.test(v)) e.push(`${h} must be a whole number (found "${v}")`)
-      else partyVotes[h.toUpperCase()] = Number(v)
-    }
-
-    if (e.length) errors.push({ line: r._line, text: e.join('; ') })
-    else {
-      seen.add(code)
-      good.push({
-        pu_code: code,
-        accredited_voters: Number(r.accredited_voters),
-        rejected_votes: Number(r.rejected_votes),
-        party_votes: partyVotes,
-      })
-    }
-  }
-  return { good, errors, partyCols }
+// One numbered step, with the next one visibly shut until this one is answered.
+function Step({ n, title, hint, done, disabled, children }) {
+  return (
+    <section className={`mt-4 rounded-2xl border p-4 transition-colors sm:p-5 ${disabled ? 'border-slate-200 bg-slate-50/60' : done ? 'border-ng/40 bg-white' : 'border-slate-200 bg-white'}`}>
+      <div className="flex items-start gap-3">
+        <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${disabled ? 'bg-slate-200 text-slate-500' : done ? 'bg-ng text-white' : 'bg-slate-900 text-white'}`}>
+          {done && !disabled ? <Icon d={ICON.check} className="h-4 w-4" /> : n}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className={`font-display text-base font-bold ${disabled ? 'text-slate-400' : 'text-slate-900'}`}>{title}</h2>
+          {hint && <p className={`mt-0.5 text-sm ${disabled ? 'text-slate-400' : 'text-slate-600'}`}>{hint}</p>}
+          {!disabled && <div className="mt-3">{children}</div>}
+        </div>
+      </div>
+    </section>
+  )
 }
 
 export default function ImportWorkbook() {
   const [elections, setElections] = useState(null)
+  const [progressByElection, setProgressByElection] = useState({})
   const [parties, setParties] = useState([])
   const [election, setElection] = useState('')
   const [file, setFile] = useState(null)
-  const [check, setCheck] = useState(null)
+  const [book, setBook] = useState(null)
+  const [sheetIndex, setSheetIndex] = useState(0)
+  const [reading, setReading] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [templating, setTemplating] = useState(false)
   const [progress, setProgress] = useState(null)
   const [msg, setMsg] = useState(null)
   const [force, setForce] = useState(false)
+  const picker = useRef(null)
 
   useEffect(() => {
     Promise.all([
       supabase.from('elections').select('id,name,election_type,election_date,is_locked').order('election_date'),
       supabase.from('parties').select('acronym').order('acronym'),
-    ]).then(([e, p]) => {
+      supabase.from('reporting_progress').select('election_id,total_pus'),
+    ]).then(([e, p, r]) => {
       setElections(e.data ?? [])
       setParties((p.data ?? []).map((x) => x.acronym))
+      setProgressByElection(Object.fromEntries((r.data ?? []).map((x) => [x.election_id, x.total_pus])))
     })
   }, [])
 
   const acronyms = useMemo(() => parties, [parties])
   const chosen = (elections ?? []).find((e) => String(e.id) === String(election))
+  const locked = chosen?.is_locked
+  const inScope = progressByElection[Number(election)]
 
-  const onFile = async (f) => {
-    setMsg(null); setProgress(null); setCheck(null); setFile(f ?? null)
+  // Every sheet is read once and kept, so switching tabs re-checks locally instead of asking the
+  // admin to pick the file again.
+  const check = useMemo(
+    () => (book ? validate(book[sheetIndex].headers, book[sheetIndex].rows, acronyms) : null),
+    [book, sheetIndex, acronyms],
+  )
+
+  const resetFile = () => { setBook(null); setFile(null); setProgress(null) }
+
+  const onFile = useCallback(async (f) => {
+    setMsg(null); setProgress(null); setBook(null); setFile(null)
     if (!f) return
-    // parseCsv already lower-cases headers and turns spaces into underscores, so the headers and the
-    // row keys arrive in the same shape `validate` expects.
-    const { headers, rows } = parseCsv(await f.text())
-    setCheck(validate(headers, rows, acronyms))
+    setReading(true)
+    try {
+      const buf = await f.arrayBuffer()
+      const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength))
+      // Decided by the bytes, not the extension: a spreadsheet renamed to .csv, or the other way
+      // round, is a thing that happens and is not worth an error message.
+      if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('OLD_XLS')
+      const sheets = head[0] === 0x50 && head[1] === 0x4b
+        ? (await readWorkbook(buf)).map((s) => ({ name: s.name, ...recordsFromGrid(s.rows, acronyms) }))
+        : [{ name: f.name, ...parseCsv(await f.text()) }]
+
+      if (!sheets.length) throw new Error('NO_SHEETS')
+      setBook(sheets)
+      setSheetIndex(firstUsableSheet(sheets))
+      setFile(f.name)
+    } catch (err) {
+      const known = { OLD_XLS: 'OLD_XLS', NO_SHEETS: 'NO_SHEETS', NOT_XLSX: 'NOT_XLSX', NO_INFLATE: 'NO_INFLATE' }
+      if (known[err.message]) setMsg({ bad: true, text: FILE_ERROR[err.message] })
+      else setMsg({ bad: true, text: friendlyError(err, 'read that file') })
+    }
+    setReading(false)
+  }, [acronyms])
+
+  const template = async () => {
+    setMsg(null); setTemplating(true)
+    try {
+      const rows = []
+      let more = false
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const from = page * PAGE
+        const { data, error } = await supabase.rpc('election_result_template', { p_election: Number(election) })
+          .range(from, from + PAGE - 1)
+        if (error) throw error
+        rows.push(...(data ?? []))
+        if ((data ?? []).length < PAGE) break
+        // A full last page means either the election has exactly MAX_PAGES*PAGE units or there is more
+        // to fetch. The two are indistinguishable from here, so it is treated as unfinished and said
+        // out loud — the failure this loop exists to prevent is a sheet that looks complete and is not.
+        more = page === MAX_PAGES - 1
+      }
+      if (!rows.length) {
+        setTemplating(false)
+        return setMsg({ bad: true, text: 'This election covers no polling units, so there is nothing to fill in. Set its scope on the Elections page first.' })
+      }
+      const csv = toCsv([
+        [...TEMPLATE_HEAD, ...acronyms],
+        // Blank where the admin has to write, not zero: a 0 in every row of a half-finished sheet
+        // would import as a real result saying nobody voted.
+        ...rows.map((r) => [r.pu_code, r.pu_name, r.ward, r.lga, r.state, r.registered_voters ?? '', '', '', ...acronyms.map(() => '')]),
+      ])
+      downloadCsv(`results-template-${slug(chosen?.name)}.csv`, csv)
+      setMsg(more
+        ? { bad: true, text: `Downloaded the first ${fmt(rows.length)} polling units, but this election has more than the ${fmt(MAX_PAGES * PAGE)} the template builder will fetch in one go. Do not import this file — report it, because the export needs to be split.` }
+        : { text: `Template downloaded: ${fmt(rows.length)} polling unit${rows.length === 1 ? '' : 's'} for ${chosen?.name}. Fill in accredited voters, rejected votes and one column per party, then upload it back here.` })
+    } catch (err) {
+      setMsg({ bad: true, text: friendlyError(err, 'build the template') })
+    }
+    setTemplating(false)
   }
 
   const runImport = async () => {
@@ -139,7 +202,7 @@ export default function ImportWorkbook() {
       }
       added += data.added; updated += data.updated; requeued += data.requeued
     }
-    setProgress(null); setFile(null); setCheck(null)
+    setProgress(null); resetFile()
     setMsg({
       text: `Import finished: ${fmt(added)} added, ${fmt(updated)} updated.`
         + (requeued > 0
@@ -148,54 +211,39 @@ export default function ImportWorkbook() {
     })
   }
 
-  const template = () => {
-    const head = [...REQUIRED, ...acronyms]
-    const example = ['00-00-00-001', 450, 12, ...acronyms.map(() => 0)]
-    downloadCsv('ward_results_template.csv', toCsv([head, example]))
-  }
-
-  const locked = chosen?.is_locked
+  const canImport = check && !check.fatal && check.good.length > 0 && !progress && !(locked && !force)
+  const skippedNote = check && !check.fatal && (check.unfilled > 0 || check.totals > 0)
 
   return (
-    <AdminPage title="Import results">
+    <AdminPage title="Import results" subtitle="Load a whole election, or one ward, from the sheet the officer filled in">
       <p className="text-slate-600">
-        Load a ward's results from a spreadsheet. Convert the sheet to CSV first —{' '}
-        <code className="rounded bg-slate-100 px-1">data/workbook-to-csv.mjs</code> does that and skips
-        the TOTAL row for you. Nothing is saved until you press Import.
+        Four steps: choose the election, download its register as a sheet, fill in the figures, upload it
+        back. A <strong>.xlsx</strong>, <strong>.xlsm</strong> or <strong>.csv</strong> works — the sheet's own
+        headings, <span className="font-mono text-xs">DELIM</span> and{' '}
+        <span className="font-mono text-xs">NO. ACCREDITED VOTERS</span> and the rest, are understood as they
+        are. Nothing is saved until you press Import.
       </p>
 
       <Msg msg={msg} />
 
-      <section className="mt-4 rounded-xl border border-slate-200 p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium">
-            Election
-            <select className="input mt-1" value={election} onChange={(e) => { setElection(e.target.value); setCheck(null); setFile(null) }}>
-              <option value="">Choose an election…</option>
-              {(elections ?? []).map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}{e.election_date ? ` — ${new Date(e.election_date).toLocaleDateString()}` : ''}{e.is_locked ? ' (locked)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm font-medium">
-            Results file (CSV)
-            <input type="file" accept=".csv,text/csv" className="mt-1 block w-full text-sm"
-              disabled={!election} onChange={(e) => onFile(e.target.files[0])} key={file ? 'f' : 'n'} />
-          </label>
-        </div>
-
-        <p className="mt-3 text-sm text-slate-600">
-          Columns: <code>{REQUIRED.join(', ')}</code>, then one column per party named by its acronym
-          {acronyms.length > 0 && <> ({acronyms.join(', ')})</>}.{' '}
-          <button type="button" className="underline" onClick={template} disabled={!acronyms.length}>Download a template</button>
-        </p>
-
-        {!election && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Choose an election first.</p>}
+      {/* 1 — which election */}
+      <Step n={1} title="Choose the election" done={!!election}
+        hint="The template is built from this election's register, so it has to be chosen first.">
+        <label className="block max-w-xl text-sm font-medium">
+          <span className="sr-only">Election</span>
+          <select className="input h-12 text-base" value={election}
+            onChange={(e) => { setElection(e.target.value); setForce(false); resetFile(); setMsg(null) }}>
+            <option value="">Choose an election…</option>
+            {(elections ?? []).map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}{e.election_date ? ` — ${new Date(e.election_date).toLocaleDateString()}` : ''}{e.is_locked ? ' (locked)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
 
         {locked && (
-          <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="mt-3 max-w-xl rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
             <p className="font-semibold">This election is locked.</p>
             <p className="mt-1">Results cannot be imported into a locked election unless you tick the box below. Unlocking it first is the safer order.</p>
             <label className="mt-2 flex items-center gap-2">
@@ -204,42 +252,145 @@ export default function ImportWorkbook() {
             </label>
           </div>
         )}
+      </Step>
 
-        {check?.fatal && <Msg msg={{ bad: true, text: check.fatal }} />}
+      {/* 2 — the template */}
+      <Step n={2} title="Download the template" done={false} disabled={!election}
+        hint={election
+          ? `One row per polling unit this election covers${inScope ? ` (${fmt(inScope)})` : ''}, already carrying its code, name and where it sits. Fill in the figure columns and leave the rest alone.`
+          : 'Choose an election first.'}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="lg" variant="outline" onClick={template} disabled={templating || acronyms.length === 0}
+            className="h-12 border-2 border-ng bg-white px-6 text-base font-bold text-ng-dark shadow-md hover:bg-ng-soft hover:text-ng-deep">
+            <Icon d={ICON.download} />
+            {templating ? 'Building the template…' : `Download template${inScope ? ` — ${fmt(inScope)} units` : ''}`}
+          </Button>
+          <span className="text-sm text-slate-500">
+            Opens in Excel, Google Sheets or LibreOffice. Keep it as a spreadsheet, or save it as CSV — both upload here.
+          </span>
+        </div>
+        {acronyms.length === 0 && (
+          <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            There are no parties set up yet, so a template would have no party columns.{' '}
+            <Link to="/admin/parties" className="underline">Add the parties</Link> first.
+          </p>
+        )}
+      </Step>
+
+      {/* 3 — the filled-in sheet */}
+      <Step n={3} title="Upload the completed sheet" done={!!book} disabled={!election}
+        hint={election ? 'Drag the file in, or choose it. A workbook with several tabs is read tab by tab — you pick which one.' : 'Choose an election first.'}>
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); onFile(e.dataTransfer.files?.[0]) }}
+          className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? 'border-ng bg-ng-soft' : 'border-slate-300 bg-slate-50'}`}>
+          <input ref={picker} type="file" className="hidden" accept=".csv,.xlsx,.xlsm,text/csv"
+            onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+          <Icon d={ICON.file} className="mx-auto h-8 w-8 text-slate-400" />
+          <p className="mt-2 text-sm text-slate-600">{dragging ? 'Drop it here' : 'Drop a spreadsheet here, or'}</p>
+          <Button size="lg" onClick={() => picker.current?.click()} disabled={reading}
+            className="mt-3 h-12 px-6 text-base font-bold shadow-md">
+            <Icon d={ICON.upload} />
+            {reading ? 'Reading…' : 'Choose a file'}
+          </Button>
+          <p className="mt-3 text-xs text-slate-500">.xlsx · .xlsm · .csv</p>
+          {file && <p className="mt-3 text-sm font-medium text-ng-dark">Loaded: <span className="font-mono">{file}</span></p>}
+        </div>
+
+        {book && book.length > 1 && (
+          <label className="mt-3 block max-w-md text-sm font-medium">
+            Which tab?
+            <select className="input mt-1 h-11" value={sheetIndex} onChange={(e) => setSheetIndex(Number(e.target.value))}>
+              {book.map((s, i) => (
+                <option key={`${s.name}-${i}`} value={i}>
+                  {s.name}{REQUIRED.every((h) => s.headers.includes(h)) ? '' : ' — not a results sheet'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </Step>
+
+      {/* 4 — check it and send it */}
+      <Step n={4} title="Check and import" done={false} disabled={!book}
+        hint={book ? 'Nothing is saved until you press Import.' : 'Upload a sheet first.'}>
+        {check?.fatal && (
+          <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+            <p className="font-semibold">This sheet cannot be imported.</p>
+            <p className="mt-1">{check.fatal}</p>
+          </div>
+        )}
 
         {check && !check.fatal && (
-          <div className="mt-3 text-sm">
-            <p>
-              <strong>{fmt(check.good.length)}</strong> polling unit{check.good.length === 1 ? '' : 's'} ready
-              {check.errors.length > 0 && <>, <strong className="text-red-700">{fmt(check.errors.length)}</strong> with problems</>}
-              {' '}· party columns found: {check.partyCols.map((c) => c.toUpperCase()).join(', ')}
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Figure label="Ready to import" value={fmt(check.good.length)} tone={check.good.length ? 'good' : 'plain'} />
+              <Figure label="Problems to fix" value={fmt(check.errors.length)} tone={check.errors.length ? 'bad' : 'plain'} />
+              <Figure label="Rows skipped" value={fmt(check.unfilled + check.totals)} tone="plain" />
+            </div>
+
+            <p className="mt-3 text-sm text-slate-600">
+              Party columns found: <strong>{check.partyCols.map((c) => c.toUpperCase()).join(', ')}</strong>
             </p>
+
+            {skippedNote && (
+              <p className="mt-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                {check.unfilled > 0 && <>{fmt(check.unfilled)} row{check.unfilled === 1 ? '' : 's'} of the template {check.unfilled === 1 ? 'is' : 'are'} still blank and will not be imported — that is normal for a sheet filled in a ward at a time. </>}
+                {check.totals > 0 && <>The sheet's own {fmt(check.totals)} totals row{check.totals === 1 ? '' : 's'} {check.totals === 1 ? 'was' : 'were'} skipped; the database works those out itself.</>}
+              </p>
+            )}
+
             {check.errors.length > 0 && (
-              <div className="mt-2 rounded-lg bg-red-50 p-3 text-red-800">
+              <div role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
                 <p className="font-medium">Fix these in the file, then choose it again. Nothing has been imported.</p>
-                <ul className="mt-1 list-disc pl-5">{check.errors.slice(0, 10).map((e) => <li key={e.line}>Line {e.line}: {e.text}</li>)}</ul>
+                <ul className="mt-1 list-disc pl-5">{check.errors.slice(0, 10).map((e) => <li key={e.line}>Row {e.line}: {e.text}</li>)}</ul>
                 {check.errors.length > 10 && <p className="mt-1">…and {check.errors.length - 10} more.</p>}
               </div>
             )}
-            {check.errors.length === 0 && check.good.length > 0 && (
-              <>
-                <p className="mt-2 rounded-lg bg-slate-50 p-3 text-slate-700">
-                  Imported results arrive as <strong>submitted</strong>, not verified — an officer still has to
-                  check them before they appear on the public dashboard.
-                </p>
-                <Button className=" mt-3" onClick={runImport} disabled={!!progress || (locked && !force)}>
-                  {progress ? `Importing ${fmt(progress.done)} of ${fmt(progress.total)}…` : `Import ${fmt(check.good.length)} polling unit${check.good.length === 1 ? '' : 's'}`}
-                </Button>
-              </>
+
+            {check.good.length > 0 && check.errors.length === 0 && (
+              <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                Imported results arrive as <strong>submitted</strong>, not verified — an officer still has to
+                check them before they appear on the public dashboard.
+              </p>
             )}
-          </div>
+          </>
         )}
-      </section>
+
+        <Button size="lg" onClick={runImport} disabled={!canImport}
+          className="mt-4 h-12 px-6 text-base font-bold shadow-md">
+          <Icon d={ICON.check} />
+          {progress
+            ? `Importing ${fmt(progress.done)} of ${fmt(progress.total)}…`
+            : check && !check.fatal && check.good.length > 0
+              ? `Import ${fmt(check.good.length)} polling unit${check.good.length === 1 ? '' : 's'}`
+              : 'Import'}
+        </Button>
+        {locked && !force && <p className="mt-2 text-sm text-amber-900">This election is locked — tick “Import anyway” above to go ahead.</p>}
+      </Step>
 
       <p className="mt-6 text-sm text-slate-600">
         Looking for the polling-unit list itself? That is <Link to="/admin/polling-units" className="underline">Polling units</Link>.
-        To type a single ward's results by hand, open it from <Link to="/admin/results" className="underline">Results</Link>.
+        To type a single unit's results by hand, use <Link to="/admin/enter-results" className="underline">Enter results</Link>.
       </p>
     </AdminPage>
+  )
+}
+
+const FILE_ERROR = {
+  OLD_XLS: 'That is an old .xls file. Open it in Excel and save it as .xlsx (or as CSV), then upload that — .xls is a different format and cannot be read here.',
+  NOT_XLSX: 'That file is not a spreadsheet I can read. Save it as .xlsx or .csv and try again.',
+  NO_SHEETS: 'That workbook has no sheets in it.',
+  NO_INFLATE: 'This browser is too old to open a spreadsheet. Save the sheet as CSV and upload that instead.',
+}
+
+function Figure({ label, value, tone }) {
+  const cls = tone === 'bad' ? 'text-red-700' : tone === 'good' ? 'text-ng-dark' : 'text-slate-900'
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
+      <p className={`mt-0.5 font-display text-2xl font-bold tabular-nums ${cls}`}>{value}</p>
+    </div>
   )
 }
