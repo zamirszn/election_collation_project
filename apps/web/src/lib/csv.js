@@ -51,10 +51,17 @@ export function toCsv(rows) {
   return rows.map((r) => r.map(safeCell).join(',')).join('\r\n')
 }
 
-// BOM first so Excel reads accented characters correctly.
-export function downloadCsv(filename, csvText) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csvText], { type: 'text/csv;charset=utf-8' }))
+// Hand a finished file to the browser. Generic rather than CSV-specific because the workbook writer
+// in lib/xlsxWrite.js hands over a Blob by exactly the same sequence, and there should be one place
+// that knows how a download is triggered.
+export function saveBlob(filename, blob) {
+  const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// BOM first so Excel reads accented characters correctly.
+export function downloadCsv(filename, csvText) {
+  saveBlob(filename, new Blob(['\uFEFF', csvText], { type: 'text/csv;charset=utf-8' }))
 }

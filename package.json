@@ -12,6 +12,6 @@
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
     "preview": "npm run preview -w apps/web",
-    "test": "node apps/web/src/lib/importRows.test.mjs"
+    "test": "node apps/web/src/lib/importRows.test.mjs && node apps/web/src/lib/xlsx.test.mjs && node apps/web/src/lib/xlsxWrite.test.mjs && node apps/web/src/lib/wardSheet.test.mjs"
   }
 }

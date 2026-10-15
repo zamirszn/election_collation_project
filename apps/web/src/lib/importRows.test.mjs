@@ -7,7 +7,8 @@
 // fails to recognise has its votes dropped from a total that is *derived* from those columns rather
 // than compared against them, so nothing looks wrong afterwards either. Neither throws.
 
-import { REQUIRED, validate, firstUsableSheet, bare, PU_CODE } from './importRows.js'
+import { REQUIRED, validate, validateWorkbook, firstUsableSheet, bare, PU_CODE, isWhole } from './importRows.js'
+import { recordsFromGrid } from './xlsx.js'
 
 let pass = 0, fail = 0
 const check = (name, cond, detail) => {
@@ -166,6 +167,95 @@ group('code format')
   check('a short code fails', !PU_CODE.test('25-10-01-01'))
   check('words fail', !PU_CODE.test('TOTAL'))
   check('an unpadded code fails', !PU_CODE.test('5-10-1-1'))
+}
+
+// ---------------------------------------------------------------------------
+group('figures as a spreadsheet writes them')
+{
+  // The owner's ward sheets store every count as a float — `697.0`, `4.0` — because that is what came
+  // out of the tool that produced them. Those are whole numbers and must import; a real fraction must
+  // not, because there are no half votes.
+  check('600 is whole', isWhole('600'))
+  check('600.0 is whole too — that is how a spreadsheet writes 600', isWhole('600.0'))
+  check('600.000 as well', isWhole('600.000'))
+  check('600.5 is not', !isWhole('600.5'))
+  check('a negative is not', !isWhole('-4'))
+  check('a thousands separator is not a figure', !isWhole('1,250'))
+  check('words are not', !isWhole('about 400'))
+  check('an empty string is not', !isWhole(''))
+
+  const r = validate(HEAD, [row({ ...GOOD, accredited_voters: '600.0', rejected_votes: '4.0', apc: '450.0' })], PARTIES)
+  check('a row written as floats imports', r.good?.length === 1, JSON.stringify(r.errors))
+  check('and the figures become numbers', r.good[0].accredited_voters === 600 && r.good[0].rejected_votes === 4 && r.good[0].party_votes.APC === 450, JSON.stringify(r.good[0]))
+}
+
+group('a heading cell nobody filled in')
+{
+  // The trailing column of a formatted sheet: the owner's ward sheets carry a styled empty column Z,
+  // and a CSV header line often ends with a comma. Neither is a column of data.
+  const r = validate([...HEAD, ''], [row({ ...GOOD, '': '' })], PARTIES)
+  check('a trailing blank heading is tolerated', !r.fatal && r.good?.length === 1, r.fatal ?? JSON.stringify(r.errors))
+  check('and it is not mistaken for a party', r.partyCols?.length === 4, JSON.stringify(r.partyCols))
+
+  // But a column of figures under a heading somebody deleted is a column whose votes would vanish
+  // from a derived total. That still stops the import.
+  const r2 = validate([...HEAD, ''], [row({ ...GOOD, '': '99' })], PARTIES)
+  check('a blank heading over figures is fatal', !!r2.fatal && /has no heading/.test(r2.fatal), r2.fatal)
+}
+
+// ---------------------------------------------------------------------------
+group('a workbook of ward tabs')
+{
+  // The owner's shape: EKEREMOR.xlsx has twelve, and importing them one tab at a time is twelve times
+  // the work of importing the file that was handed over. Everything a workbook holds is checked and
+  // imported together — but a tab that is not a results sheet at all is not a mistake.
+  const asGrid = (rows) => [HEAD, ...rows.map((o) => HEAD.map((h) => o[h] ?? ''))]
+  const tab = (name, rows) => ({ name, ...recordsFromGrid(asGrid(rows), PARTIES) })
+  const cover = { name: 'Notes', headers: ['title', 'date'], rows: [] }
+  const w1 = tab('TARAKIRI', [GOOD])
+  const w2 = tab('OYIAKIRI I', [{ ...GOOD, pu_code: '25-10-01-002' }])
+
+  const v = validateWorkbook([cover, w1, w2], PARTIES)
+  check('every tab’s rows are imported', v.good.length === 2, JSON.stringify(v.good.map((r) => r.pu_code)))
+  check('a tab that is not a results sheet is skipped, not complained about', v.skipped.join() === 'Notes', JSON.stringify(v.skipped))
+  check('and nothing is fatal', !v.fatal, v.fatal)
+  check('the tabs are reported one line each', v.tabs.map((t) => `${t.name}:${t.good}`).join() === 'TARAKIRI:1,OYIAKIRI I:1', JSON.stringify(v.tabs))
+  check('the row numbers are the spreadsheet’s own', v.good.every((r) => r._line === 2), JSON.stringify(v.good.map((r) => r._line)))
+}
+{
+  // A tab that IS a results sheet and cannot be imported stops the whole file. The alternative is
+  // importing eleven wards and leaving the twelfth out with nothing said.
+  const good = { name: 'TARAKIRI', ...recordsFromGrid([HEAD, HEAD.map((h) => GOOD[h] ?? '')], PARTIES) }
+  const short = { name: 'OYIAKIRI I', ...recordsFromGrid([['pu_code', 'accredited_voters', 'apc'], ['25-10-01-002', '5', '5']], PARTIES) }
+  const v = validateWorkbook([good, short], PARTIES)
+  check('a bad tab stops the workbook', !!v.fatal, JSON.stringify(v))
+  check('and the message names the tab', /OYIAKIRI I/.test(v.fatal), v.fatal)
+  check('with the reason it gave on its own', /rejected_votes/.test(v.fatal), v.fatal)
+}
+{
+  const v = validateWorkbook([{ name: 'Notes', headers: ['title'], rows: [] }], PARTIES)
+  check('a workbook with no results tab at all says so', !!v.fatal && /is a results sheet/.test(v.fatal), v.fatal)
+}
+{
+  // The same polling unit on two tabs. `validate` catches a code twice within one tab; across a tab
+  // boundary it would otherwise be imported twice, the second quietly overwriting the first.
+  const asGrid = (o) => [HEAD, HEAD.map((h) => o[h] ?? '')]
+  const a = { name: 'TARAKIRI', ...recordsFromGrid(asGrid(GOOD), PARTIES) }
+  const b = { name: 'OYIAKIRI I', ...recordsFromGrid(asGrid({ ...GOOD, apc: '999' }), PARTIES) }
+  const v = validateWorkbook([a, b], PARTIES)
+  check('a polling unit on two tabs is caught', v.errors.length === 1 && /TARAKIRI/.test(v.errors[0].text), JSON.stringify(v.errors))
+  check('and the error names the tab it came from', v.errors[0].sheet === 'OYIAKIRI I', v.errors[0].sheet)
+  check('only the first one is imported', v.good.length === 1 && v.good[0].party_votes.APC === 200, JSON.stringify(v.good))
+  check('the per-tab figures agree with the total', v.tabs.reduce((n, t) => n + t.good, 0) === v.good.length, JSON.stringify(v.tabs))
+}
+{
+  // One tab is the common case — a CSV, or a hand-made sheet — and the messages should read as they
+  // did before there were tabs at all.
+  const one = { name: 'Sheet1', ...recordsFromGrid([HEAD, HEAD.map((h) => GOOD[h] ?? '')], PARTIES) }
+  const v = validateWorkbook([one], PARTIES)
+  check('a single-tab workbook works the same way', v.good.length === 1 && !v.fatal, JSON.stringify(v.good))
+  const bad = { name: 'Sheet1', ...recordsFromGrid([['pu_code', 'apc'], ['25-10-01-001', '5']], PARTIES) }
+  check('and its fatal message is not prefixed with a tab name', !/^Tab/.test(validateWorkbook([bad], PARTIES).fatal), validateWorkbook([bad], PARTIES).fatal)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

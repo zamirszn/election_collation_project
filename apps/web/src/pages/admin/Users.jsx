@@ -3,7 +3,8 @@ import { Button } from '../../components/ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
-import { parseCsv, toCsv, downloadCsv } from '../../lib/csv'
+import { readSheetFile, downloadSheet, SHEET_ACCEPT, FILE_ERROR } from '../../lib/sheetFile'
+import SheetDownload from '../../components/admin/SheetDownload'
 import { normalizePhone, isValidPhone } from '../../lib/phone'
 import { adminUsers, createUsers } from '../../lib/adminApi'
 import { fmt } from '../../lib/areas'
@@ -76,7 +77,16 @@ function ImportAgents({ onDone }) {
   const onFile = async (file) => {
     setRows(null); setFatal(''); setOutcome(null)
     if (!file) return
-    const { headers, rows: raw } = parseCsv(await file.text())
+    let headers, raw
+    try {
+      const sheets = await readSheetFile(file)
+      // The first tab that has the columns this form needs; a workbook whose first tab is a title page
+      // then imports from the tab that holds the agents.
+      const sheet = sheets.find((s) => ['full_name', 'pu_code', 'password'].every((h) => s.headers.includes(h))) ?? sheets[0]
+      ;({ headers, rows: raw } = sheet)
+    } catch (e) {
+      return setFatal(FILE_ERROR[e.message] ?? friendlyError(e, 'read that file'))
+    }
     const missing = ['full_name', 'pu_code', 'password'].filter((h) => !headers.includes(h))
     if (missing.length) return setFatal(`Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. Expected: ${AGENT_COLS.join(', ')}.`)
 
@@ -118,11 +128,11 @@ function ImportAgents({ onDone }) {
 
   return (
     <section className="rounded-xl border border-slate-200 p-4">
-      <h2 className="font-semibold">Import agents from CSV</h2>
-      <p className="mt-1 text-sm text-slate-600">Columns: <code>{AGENT_COLS.join(', ')}</code>. Each agent needs an email or a phone, and the polling unit must already exist.</p>
+      <h2 className="font-semibold">Import agents from a spreadsheet</h2>
+      <p className="mt-1 text-sm text-slate-600">Columns: <code>{AGENT_COLS.join(', ')}</code>. Each agent needs an email or a phone, and the polling unit must already exist. A .csv works too.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <input type="file" accept=".csv,text/csv" className="text-sm" onChange={(e) => onFile(e.target.files[0])} />
-        <button className="text-sm underline" onClick={() => downloadCsv('agents_template.csv', toCsv([AGENT_COLS, ['Ada Obi', '08012345678', 'ada@example.com', '25-10-01-001', 'ChangeMe123!']]))}>Download template</button>
+        <input type="file" accept={SHEET_ACCEPT} className="text-sm" onChange={(e) => onFile(e.target.files[0])} />
+        <button className="text-sm underline" onClick={() => downloadSheet({ filename: 'agents_template', sheetName: 'Agents', rows: [AGENT_COLS, ['Ada Obi', '08012345678', 'ada@example.com', '25-10-01-001', 'ChangeMe123!']] })}>Download template</button>
       </div>
       {fatal && <Msg msg={{ bad: true, text: fatal }} />}
       {rows && (
@@ -140,7 +150,7 @@ function ImportAgents({ onDone }) {
             <div className="mt-2 rounded-lg bg-red-50 p-3 text-red-800">
               <p className="font-medium">{outcome.failed.length} could not be created:</p>
               <ul className="mt-1 list-disc pl-5">{outcome.failed.slice(0, 10).map(({ r, res }) => <li key={r._line}>{r.full_name}: {res?.error ?? 'not processed'}</li>)}</ul>
-              <button className="mt-2 underline" onClick={() => downloadCsv('agents_failed.csv', toCsv([[...AGENT_COLS, 'reason'], ...outcome.failed.map(({ r, res }) => [r.full_name, r.phone, r.email, r.pu_code, r.password, res?.error ?? ''])]))}>Download failed rows</button>
+              <button className="mt-2 underline" onClick={() => downloadSheet({ filename: 'agents_failed', sheetName: 'Not created', rows: [[...AGENT_COLS, 'reason'], ...outcome.failed.map(({ r, res }) => [r.full_name, r.phone, r.email, r.pu_code, r.password, res?.error ?? ''])] })}>Download failed rows</button>
             </div>
           )}
         </div>
