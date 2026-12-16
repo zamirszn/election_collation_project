@@ -1,0 +1,52 @@
+{% extends "console/_base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block console %}
+{% if error %}
+  <div class="c-error" role="alert"><p>{{ error }}</p></div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="c-card c-form">
+  {% csrf_token %}
+
+  <div class="c-grid c-grid--two">
+    <div class="c-field">
+      <label for="party-acronym">Acronym</label>
+      <input class="field-input c-uppercase" id="party-acronym" name="acronym" value="{{ form.acronym }}"
+             required maxlength="12" placeholder="e.g. APC">
+    </div>
+    <div class="c-field">
+      <label for="party-name">Full name</label>
+      <input class="field-input" id="party-name" name="name" value="{{ form.name }}" required
+             placeholder="e.g. All Progressives Congress">
+    </div>
+  </div>
+
+  <div class="c-field c-field--short">
+    <label for="party-color">Colour</label>
+    <input class="field-input c-color" id="party-color" name="color" type="color"
+           value="{{ form.color|default:'#64748b' }}">
+  </div>
+
+  <div class="c-field">
+    <label for="party-logo">Logo (optional, PNG or JPEG)</label>
+    {% if form.logo_url %}
+      <div class="c-logo-preview">
+        <img src="{{ form.logo_url }}" alt="Current logo">
+        <label class="c-check-line">
+          <input type="checkbox" name="remove_logo" value="1">
+          <span>Remove the current logo</span>
+        </label>
+      </div>
+    {% endif %}
+    <input class="field-input c-file" id="party-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp">
+    <p class="c-muted c-small">The image is resized to fit 512 × 512 and saved as a JPG or PNG.</p>
+  </div>
+
+  <div class="c-actions">
+    <button type="submit" class="c-button">Save party</button>
+    <a class="c-button c-button--secondary" href="{% url 'console_parties' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

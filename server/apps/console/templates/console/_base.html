@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/console.css' %}">
+<div class="console">
+  <nav class="c-nav" aria-label="Admin console sections">
+    <a href="{% url 'console_home' %}" {% if section == 'home' %}aria-current="page"{% endif %}>Overview</a>
+    <a href="{% url 'console_elections' %}" {% if section == 'elections' %}aria-current="page"{% endif %}>Elections</a>
+    <a href="{% url 'situation_elections' %}">Situation room</a>
+    <a href="{% url 'console_parties' %}" {% if section == 'parties' %}aria-current="page"{% endif %}>Parties</a>
+    <a href="{% url 'console_geography' %}" {% if section == 'geography' %}aria-current="page"{% endif %}>Geography</a>
+    <a href="{% url 'console_geography_import' %}" {% if section == 'import' %}aria-current="page"{% endif %}>Import</a>
+    <a href="{% url 'console_users' %}" {% if section == 'users' %}aria-current="page"{% endif %}>Users</a>
+    <a href="{% url 'console_incidents' %}" {% if section == 'incidents' %}aria-current="page"{% endif %}>Incidents</a>
+    <a href="{% url 'console_audit' %}" {% if section == 'audit' %}aria-current="page"{% endif %}>Audit log</a>
+  </nav>
+
+  {% if title %}
+    <header class="c-head">
+      <h1>{{ title }}</h1>
+      {% if subtitle %}<p class="c-lede">{{ subtitle }}</p>{% endif %}
+    </header>
+  {% endif %}
+
+  {% block console %}{% endblock %}
+</div>
+{% endblock %}

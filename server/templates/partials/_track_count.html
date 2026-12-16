@@ -1,0 +1,52 @@
+{% load public_format %}
+<div class="track-inner">
+  {% if track and election %}
+    <p class="track-title">
+      Live track count · <strong>{{ election.name }}</strong>
+    </p>
+    <div class="track-stats">
+      <div class="track-stat">
+        <span class="track-number">{{ track.total|fmt }}</span>
+        <span class="track-label">Polling units on the platform</span>
+      </div>
+      <div class="track-stat">
+        <span class="track-number">{{ track.reported|fmt }}</span>
+        <span class="track-label">Results reported · {{ track.reported_pct }}%</span>
+      </div>
+      <div class="track-stat">
+        <span class="track-number">{{ track.verified|fmt }}</span>
+        <span class="track-label">Verified by an officer · {{ track.verified_pct }}%</span>
+      </div>
+    </div>
+    <div class="track-bar" role="progressbar"
+         aria-valuemin="0" aria-valuemax="{{ track.total }}"
+         aria-valuenow="{{ track.reported }}"
+         aria-label="Polling units reported">
+      <span class="track-bar-verified" style="width: {{ track.verified_pct }}%"></span>
+      <span class="track-bar-awaiting" style="width: {{ track.awaiting_pct }}%"></span>
+    </div>
+    <div class="track-legend">
+      <span><span class="track-dot track-dot--verified"></span>Verified</span>
+      <span><span class="track-dot track-dot--awaiting"></span>Reported, awaiting verification</span>
+      <span class="track-updated">Updated {% now "H:i:s" %}</span>
+    </div>
+    {% if geography %}
+      <p class="track-coverage">
+        Coverage: <strong>{{ geography.states|fmt }}</strong> states and the FCT,
+        <strong>{{ geography.lgas|fmt }}</strong> LGAs,
+        <strong>{{ geography.wards|fmt }}</strong> wards loaded.
+        <a href="{% url 'public_results' %}">Open live results</a>
+      </p>
+    {% endif %}
+  {% else %}
+    <p class="track-title">Live track count</p>
+    <p class="track-empty">No election has been set up yet. Once an administrator creates one, the count starts here.</p>
+    {% if geography %}
+      <p class="track-coverage">
+        Coverage: <strong>{{ geography.states|fmt }}</strong> states and the FCT,
+        <strong>{{ geography.lgas|fmt }}</strong> LGAs,
+        <strong>{{ geography.wards|fmt }}</strong> wards loaded.
+      </p>
+    {% endif %}
+  {% endif %}
+</div>

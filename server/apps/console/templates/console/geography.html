@@ -1,0 +1,190 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Geography{% endblock %}
+
+{% block console %}
+<p class="c-muted c-small">
+  {{ counts.states }} states · {{ counts.lgas }} local government areas ·
+  {{ counts.wards }} wards · {{ counts.polling_units }} polling units
+  ({{ counts.with_register }} with a register figure).
+</p>
+
+<div class="c-tabs" role="navigation" aria-label="Geography levels">
+  {% for item in levels %}
+    <a class="c-tab{% if level == item.key %} c-tab--active{% endif %}" href="?level={{ item.key }}">
+      {{ item.label }} <span class="c-tab-count">{{ item.count }}</span>
+    </a>
+  {% endfor %}
+</div>
+
+<form method="get" class="c-search">
+  <input type="hidden" name="level" value="{{ level }}">
+  <label class="c-search-label" for="geo-search">{{ search_hint }}</label>
+  <div class="c-search-row">
+    <input class="field-input" id="geo-search" name="q" type="search" value="{{ q }}" placeholder="{{ search_hint }}">
+    <button type="submit" class="c-button c-button--secondary">Search</button>
+    {% if q %}<a class="c-button c-button--secondary" href="?level={{ level }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+{% if error %}
+  <div class="c-error" role="alert"><p>{{ error }}</p></div>
+{% endif %}
+
+<section class="c-card c-form" aria-labelledby="geo-form-heading">
+  <h2 id="geo-form-heading">{% if editing %}Edit {{ level_singular }}{% else %}Add {{ level_singular }}{% endif %}</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="level" value="{{ level }}">
+    <input type="hidden" name="action" value="{% if editing %}edit{% else %}add{% endif %}">
+    {% if editing %}<input type="hidden" name="id" value="{{ form.id }}">{% endif %}
+
+    {% if level == 'states' %}
+      <div class="c-field">
+        <label for="geo-name">State name</label>
+        <input class="field-input" id="geo-name" name="name" value="{{ form.name }}" required>
+      </div>
+    {% elif level == 'lgas' %}
+      <div class="c-field">
+        <label for="geo-state">State</label>
+        <select class="field-input" id="geo-state" name="state_id" required>
+          <option value="">Choose a state</option>
+          {% for option in state_options %}
+            <option value="{{ option.id }}" {% if option.selected %}selected{% endif %}>{{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="c-field">
+        <label for="geo-name">Local government area name</label>
+        <input class="field-input" id="geo-name" name="name" value="{{ form.name }}" required>
+      </div>
+    {% elif level == 'wards' %}
+      <div class="c-field">
+        <label for="geo-lga">Local government area</label>
+        <select class="field-input" id="geo-lga" name="lga_id" required>
+          <option value="">Choose a local government area</option>
+          {% for option in lga_options %}
+            <option value="{{ option.id }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="c-field">
+        <label for="geo-name">Ward name</label>
+        <input class="field-input" id="geo-name" name="name" value="{{ form.name }}" required>
+      </div>
+    {% else %}
+      <div class="c-grid c-grid--two">
+        <div class="c-field">
+          <label for="geo-code">Polling unit code</label>
+          <input class="field-input c-mono" id="geo-code" name="pu_code" value="{{ form.pu_code }}" required
+                 placeholder="e.g. 25-10-01-001">
+        </div>
+        <div class="c-field">
+          <label for="geo-name">Polling unit name</label>
+          <input class="field-input" id="geo-name" name="name" value="{{ form.name }}" required>
+        </div>
+      </div>
+      <div class="c-field">
+        <label for="geo-ward">Ward</label>
+        <select class="field-input" id="geo-ward" name="ward_id" required>
+          <option value="">Choose a ward</option>
+          {% for group in ward_groups %}
+            <optgroup label="{{ group.label }}">
+              {% for option in group.options %}
+                <option value="{{ option.id }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+              {% endfor %}
+            </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="c-field c-field--short">
+        <label for="geo-registered">Registered voters</label>
+        <input class="field-input" id="geo-registered" name="registered_voters" inputmode="numeric"
+               pattern="[0-9]*" value="{{ form.registered_voters }}" placeholder="Leave blank if not published">
+      </div>
+    {% endif %}
+
+    <div class="c-actions">
+      <button type="submit" class="c-button">{% if editing %}Save changes{% else %}Add {{ level_singular }}{% endif %}</button>
+      {% if editing %}
+        <a class="c-button c-button--secondary" href="?level={{ level }}">Cancel edit</a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+{% if page_obj.object_list %}
+  <div class="c-table-wrap">
+    <table class="c-table">
+      <thead>
+        <tr>
+          {% if level == 'states' %}
+            <th scope="col">State</th>
+            <th scope="col">Local government areas</th>
+          {% elif level == 'lgas' %}
+            <th scope="col">Local government area</th>
+            <th scope="col">State</th>
+            <th scope="col">Wards</th>
+          {% elif level == 'wards' %}
+            <th scope="col">Ward</th>
+            <th scope="col">Local government area</th>
+            <th scope="col">State</th>
+            <th scope="col">Polling units</th>
+          {% else %}
+            <th scope="col">Code</th>
+            <th scope="col">Polling unit</th>
+            <th scope="col">Ward</th>
+            <th scope="col">Local government area</th>
+            <th scope="col">Registered voters</th>
+          {% endif %}
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in page_obj.object_list %}
+          <tr>
+            {% if level == 'states' %}
+              <td>{{ row.name }}</td>
+              <td>{{ row.child_count }}</td>
+            {% elif level == 'lgas' %}
+              <td>{{ row.name }}</td>
+              <td>{{ row.state.name }}</td>
+              <td>{{ row.child_count }}</td>
+            {% elif level == 'wards' %}
+              <td>{{ row.name }}</td>
+              <td>{{ row.lga.name }}</td>
+              <td>{{ row.lga.state.name }}</td>
+              <td>{{ row.child_count }}</td>
+            {% else %}
+              <td class="c-mono">{{ row.pu_code }}</td>
+              <td>{{ row.name }}</td>
+              <td>{{ row.ward.name }}</td>
+              <td>{{ row.ward.lga.name }}</td>
+              <td>{% if row.registered_voters is None %}<span class="c-muted">Not published</span>{% else %}{{ row.registered_voters }}{% endif %}</td>
+            {% endif %}
+            <td>
+              <div class="c-row-actions">
+                <a class="c-button c-button--secondary c-button--small"
+                   href="?level={{ level }}&edit={{ row.pk }}">Edit</a>
+                <a class="c-button c-button--danger c-button--small"
+                   href="{% url 'console_geography_delete' level row.pk %}">Delete</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "console/_pager.html" %}
+{% else %}
+  <div class="c-empty">
+    {% if q %}
+      <p>No {{ level_label|lower }} match “{{ q }}”.</p>
+      <a class="c-button c-button--secondary" href="?level={{ level }}">Clear the search</a>
+    {% else %}
+      <p>No {{ level_label|lower }} here yet. Add one above, or import polling units.</p>
+      <a class="c-button" href="{% url 'console_geography_import' %}">Import polling units</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

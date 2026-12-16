@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verification queue{% endblock %}
+
+{% block content %}
+{# base.html has no extra head block, so the page-specific stylesheet and the
+   vendored HTMX build are loaded here rather than by changing the shared shell. #}
+<link rel="stylesheet" href="{% static 'css/officer.css' %}">
+
+<section class="hero compact officer-hero">
+  <p class="eyebrow">Officer</p>
+  <h1>Verification</h1>
+  <p class="lede">Check submitted figures against the signed result sheet before they count.</p>
+</section>
+
+<p class="officer-summary">
+  The queue lists results waiting for a decision. It refreshes on its own every
+  ten seconds; the time at the bottom of the list is when it last did.
+</p>
+
+<div id="officer-queue"
+     class="queue-panel"
+     hx-get="{% url 'officer_queue' %}"
+     hx-trigger="every 10s"
+     hx-swap="innerHTML">
+  {% include "officer/_queue_table.html" %}
+</div>
+
+<script src="{% static 'js/htmx.min.js' %}"></script>
+{% endblock %}

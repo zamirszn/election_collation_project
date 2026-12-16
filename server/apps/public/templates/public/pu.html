@@ -1,0 +1,99 @@
+{% extends "public/base_public.html" %}
+{% load public_format %}
+
+{% block title %}{{ unit.name }} · Polling unit result{% endblock %}
+
+{% block public_content %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  {% for crumb in crumbs %}
+    {% if not forloop.first %}<span class="crumb-sep" aria-hidden="true">/</span>{% endif %}
+    <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+  {% endfor %}
+</nav>
+
+<div class="page-head">
+  <div>
+    <h1>{{ unit.name }}</h1>
+    <p class="muted">
+      {{ unit.pu_code }}
+      {% if election %} · {{ election.name }}{% if election.election_date %} · {{ election.election_date|fmt_date }}{% endif %}{% endif %}
+    </p>
+  </div>
+  <div class="head-actions">
+    {% include "public/partials/_election_picker.html" %}
+  </div>
+</div>
+
+<p class="status-line"><span class="status-chip">{{ status_label }}</span> {{ status_note }}</p>
+
+{% if figures %}
+<section class="detail-grid">
+  <div>
+    <h2>Figures</h2>
+    <div class="table-scroll">
+      <table class="public-table key-values">
+        <caption class="visually-hidden">Published figures for this polling unit</caption>
+        <tbody>
+          <tr>
+            <th scope="row">Registered voters</th>
+            <td class="num">{% if registered_available %}{{ unit.registered_voters|fmt }}{% else %}not available{% endif %}</td>
+          </tr>
+          <tr><th scope="row">Accredited voters</th><td class="num">{{ figures.accredited_voters|fmt }}</td></tr>
+          <tr><th scope="row">Valid votes</th><td class="num">{{ figures.valid_votes|fmt }}</td></tr>
+          <tr><th scope="row">Rejected ballots</th><td class="num">{{ figures.rejected_votes|fmt }}</td></tr>
+          <tr><th scope="row">Total votes cast</th><td class="num">{{ figures.total_votes_cast|fmt }}</td></tr>
+          {% if show_turnout %}
+          <tr><th scope="row">Turnout</th><td class="num">{{ turnout }}%</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <h2>Votes by party</h2>
+    {% if parties %}
+    <div class="table-scroll">
+      <table class="public-table party-table">
+        <caption class="visually-hidden">Party votes at this polling unit</caption>
+        <thead>
+          <tr>
+            <th scope="col">Party</th>
+            <th scope="col" class="num">Votes</th>
+            <th scope="col" class="num">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for party in parties %}
+          <tr>
+            <td>
+              <span class="party-dot" style="background: {{ party.color|default:'#64748b' }}"></span>
+              <strong>{{ party.acronym }}</strong>
+              <span class="muted small">{{ party.name }}</span>
+            </td>
+            <td class="num">{{ party.votes|fmt }}</td>
+            <td class="num">{{ party.share }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Total party votes</th>
+            <td class="num">{{ party_total|fmt }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No party votes have been published for this polling unit.</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<section class="results-section">
+  <h2>Result sheet photos</h2>
+  <p class="note">Result sheet photos are available to staff.</p>
+</section>
+{% endblock %}

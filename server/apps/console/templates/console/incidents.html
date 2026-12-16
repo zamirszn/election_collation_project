@@ -1,0 +1,141 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Incidents{% endblock %}
+
+{% block console %}
+<p class="c-muted c-small">
+  {{ total }} {% if q or status or election_id %}incident{{ total|pluralize }} match{% else %}incident{{ total|pluralize }}{% endif %}.
+  A report stays private until it is confirmed here; the public page shows confirmed reports only.
+</p>
+
+<form method="get" class="c-card c-form" aria-label="Filter incidents">
+  <div class="c-grid c-grid--three">
+    <div class="c-field">
+      <label for="incident-election">Election</label>
+      <select class="field-input" id="incident-election" name="election">
+        <option value="">All elections</option>
+        {% for election in elections %}
+          <option value="{{ election.id }}" {% if election.id == election_id %}selected{% endif %}>{{ election.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="c-field">
+      <label for="incident-status">Status</label>
+      <select class="field-input" id="incident-status" name="status">
+        <option value="">All statuses</option>
+        <option value="reported" {% if status == 'reported' %}selected{% endif %}>Awaiting review</option>
+        <option value="confirmed" {% if status == 'confirmed' %}selected{% endif %}>Confirmed</option>
+        <option value="dismissed" {% if status == 'dismissed' %}selected{% endif %}>Dismissed</option>
+      </select>
+    </div>
+    <div class="c-field">
+      <label for="incident-q">Search</label>
+      <input class="field-input" id="incident-q" name="q" type="search" value="{{ q }}"
+             placeholder="Polling unit, ward, LGA or description">
+    </div>
+  </div>
+  <div class="c-actions">
+    <button type="submit" class="c-button c-button--secondary">Filter</button>
+    {% if q or status or election_id %}
+      <a class="c-button c-button--secondary" href="{% url 'console_incidents' %}">Clear</a>
+    {% endif %}
+  </div>
+</form>
+
+<nav class="c-tabs" aria-label="Filter by status">
+  {% for tab in tabs %}
+    <a class="c-tab{% if tab.active %} c-tab--active{% endif %}" href="{{ tab.url }}">
+      {{ tab.label }} <span class="c-tab-count">{{ tab.count }}</span>
+    </a>
+  {% endfor %}
+</nav>
+
+{% if page_obj.object_list %}
+  <ul class="c-incident-list">
+    {% for incident in page_obj.object_list %}
+      <li class="c-incident">
+        <div class="c-incident-head">
+          <div>
+            <h2 class="c-incident-title">{{ incident.title }}</h2>
+            <p class="c-muted c-small">
+              {{ incident.category_label }}
+              {% if incident.severity_label %} · <span class="c-badge c-sev-{{ incident.severity }}">{{ incident.severity_label }}</span>{% endif %}
+              {% if incident.election_name %} · {{ incident.election_name }}{% endif %}
+            </p>
+            <p class="c-muted c-small">{{ incident.location }}</p>
+            <p class="c-muted c-small">
+              Happened {{ incident.occurred_at|date:"j M Y, H:i" }}
+              · reported {{ incident.created_at|date:"j M Y, H:i" }}
+            </p>
+          </div>
+          <span class="c-badge {% if incident.status == 'confirmed' %}c-badge--locked{% elif incident.status == 'dismissed' %}c-badge{% else %}c-badge--todo{% endif %}">
+            {{ incident.status_label }}
+          </span>
+        </div>
+
+        {% if incident.description %}
+          <p class="c-incident-text">{{ incident.description }}</p>
+        {% endif %}
+
+        {% if incident.images %}
+          <div class="c-incident-photos">
+            {% for url in incident.images %}
+              <a href="{{ url }}" target="_blank" rel="noopener">
+                <img src="{{ url }}" alt="Incident photograph {{ forloop.counter }}" loading="lazy">
+              </a>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if incident.status == 'reported' %}
+          <details class="c-incident-review">
+            <summary>Review this report</summary>
+            <div class="c-incident-actions">
+              <form method="post" action="{% url 'console_incident_review' incident.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="confirm">
+                <input type="hidden" name="seen_at" value="{{ incident.updated_at|date:'c' }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="c-button c-button--small">Confirm this happened</button>
+              </form>
+
+              <form method="post" action="{% url 'console_incident_review' incident.id %}" class="c-incident-dismiss">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="dismiss">
+                <input type="hidden" name="seen_at" value="{{ incident.updated_at|date:'c' }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label for="note-{{ incident.id }}">Why is this report being dismissed? (required)</label>
+                <textarea id="note-{{ incident.id }}" name="note" rows="2" class="field-input"
+                          placeholder="This is what the person who filed it will see."></textarea>
+                <button type="submit" class="c-button c-button--danger c-button--small">Dismiss this report</button>
+              </form>
+            </div>
+            <p class="c-muted c-small">
+              A reviewer judges a report; they do not rewrite it. An administrator can
+              correct the factual details on the <a href="{% url 'console_incident_edit' incident.id %}">edit page</a>.
+            </p>
+          </details>
+        {% else %}
+          <p class="c-muted c-small">
+            {{ incident.status_label }}
+            {% if incident.reviewed_at %} on {{ incident.reviewed_at|date:"j M Y, H:i" }}{% endif %}
+            {% if incident.reviewer_name %} by {{ incident.reviewer_name }}{% endif %}
+            {% if incident.review_note %} — {{ incident.review_note }}{% endif %}
+            · <a href="{% url 'console_incident_edit' incident.id %}">Edit details</a>
+          </p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  {% include "console/_pager.html" %}
+{% else %}
+  <div class="c-empty">
+    {% if q or status or election_id %}
+      <p>No incidents match those filters.</p>
+      <a class="c-button c-button--secondary" href="{% url 'console_incidents' %}">Clear the filters</a>
+    {% else %}
+      <p>No incident reports have been filed yet.</p>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

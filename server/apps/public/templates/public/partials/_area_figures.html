@@ -1,0 +1,49 @@
+{# The area's own figures block; it is swapped in by HTMX every 20 s, so the
+   party totals live inside it and refresh with the rest of the figures. #}
+{% load public_format %}
+{% if figures %}
+<div class="stats">
+  <div class="stat">
+    <span class="stat-value">{{ figures.shown_pus|fmt }} / {{ figures.total_pus|fmt }}</span>
+    <span class="stat-label">{% if mode == 'verified' %}Polling units verified{% else %}Polling units reported{% endif %}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{% if figures.registered_available %}{{ figures.registered_voters|fmt }}{% else %}not available{% endif %}</span>
+    <span class="stat-label">Registered voters</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ figures.shown_accredited_voters|fmt }}</span>
+    <span class="stat-label">Accredited voters</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ figures.shown_valid_votes|fmt }}</span>
+    <span class="stat-label">Valid votes</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ figures.shown_rejected_votes|fmt }}</span>
+    <span class="stat-label">Rejected ballots</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ figures.shown_total_votes_cast|fmt }}</span>
+    <span class="stat-label">Total votes cast</span>
+  </div>
+  {% if figures.show_turnout %}
+  <div class="stat">
+    <span class="stat-value">{{ figures.turnout }}%</span>
+    <span class="stat-label">Turnout</span>
+  </div>
+  {% endif %}
+</div>
+{% if not figures.reported_pus %}
+<p class="note">No results have been published for this {{ place_noun }} yet.</p>
+{% elif mode == 'verified' and not figures.verified_pus %}
+<p class="note">No results have been verified for this {{ place_noun }} yet.</p>
+{% endif %}
+
+<h2 class="section-title">Votes by party</h2>
+{% include "public/partials/_party_totals.html" %}
+{% else %}
+<p class="empty">This {{ place_noun }} has no polling units in this election.</p>
+{% endif %}
+
+<p class="updated">Last updated {% now "H:i:s" %}</p>

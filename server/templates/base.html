@@ -1,0 +1,49 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Election Collation{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      Collation
+    </a>
+    <nav class="site-nav">
+      {% if user.is_authenticated %}
+        <span class="who">{{ user.full_name|default:user.email|default:user.phone }}</span>
+        <a class="link-button" href="{% url 'change_password' %}">Change password</a>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="link-button">Sign out</button>
+        </form>
+      {% else %}
+        <a class="link-button" href="{% url 'login' %}">Staff sign in</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  {% if messages %}
+    <div class="messages" role="status">
+      {% for message in messages %}
+        <p class="message {{ message.tags }}">{{ message }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      An unofficial result-tracking tool. Only INEC's official collation and the
+      IReV portal are legally authoritative.
+    </p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Election Collation{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/public.css' %}">
+<script src="{% static 'js/htmx.min.js' %}" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Independent election result tracking</p>
+  <h1>Every result, from the unit up.</h1>
+  <p class="lede">
+    Follow election results from the polling unit up. Polling unit agents enter
+    the figures and photograph the signed sheet; officers verify them against
+    the photograph; results roll up from unit to ward to LGA to state.
+  </p>
+  <div class="actions">
+    <a class="button" href="{% url 'public_results' %}">View live results</a>
+    <a class="button button--secondary" href="{% url 'login' %}">Staff sign in</a>
+  </div>
+</section>
+
+<section class="notice" aria-label="Important">
+  <strong>Unofficial tool.</strong>
+  Only INEC's official collation and the IReV portal are legally authoritative.
+</section>
+
+<section id="track" class="track-panel"
+         hx-get="{% url 'track_count' %}"
+         hx-trigger="every 20s"
+         hx-swap="innerHTML"
+         aria-live="polite">
+  {% include "partials/_track_count.html" %}
+</section>
+
+<section class="steps" id="how-it-works">
+  <h2>How it works</h2>
+  <ol>
+    <li><strong>Record.</strong> An agent enters the polling unit figures and photographs the signed EC8A result sheet. A weak connection does not lose the form.</li>
+    <li><strong>Check the arithmetic.</strong> The tracker checks votes, valid votes and rejected votes against each other, and surfaces unusual figures for review rather than discarding them.</li>
+    <li><strong>Verify against the photo.</strong> A ward or LGA officer compares the figures with the signed sheet, then verifies, requests a correction or flags the entry.</li>
+    <li><strong>Roll up.</strong> Reported and verified figures aggregate through ward, LGA, state and national levels, and anyone can drill down to the polling unit.</li>
+  </ol>
+</section>
+
+<section class="faq" id="faq">
+  <h2>Questions people ask first</h2>
+  <details>
+    <summary>What is the difference between “reported” and “verified”?</summary>
+    <p>A result is <strong>reported</strong> once an agent submits it. It becomes <strong>verified</strong> after a ward or LGA officer compares the figures with the photo of the signed sheet.</p>
+  </details>
+  <details>
+    <summary>Why might a total here differ from INEC’s?</summary>
+    <p>Results here only include polling units submitted to this tracker. Coverage grows through election day, so totals are a snapshot of what has been entered so far.</p>
+  </details>
+  <details>
+    <summary>Who can see the results?</summary>
+    <p>Anyone can view public results without logging in. Each election can control whether polling unit pages show only verified results or all reported results.</p>
+  </details>
+  <details>
+    <summary>How is the data protected from tampering?</summary>
+    <p>Database permissions control who can write what, officers cannot directly change submitted figures, edits are audited, photos are hashed and administrators can lock an election.</p>
+  </details>
+  <details>
+    <summary>What happens to a flagged result?</summary>
+    <p>It is excluded from totals and public pages until the issue is resolved. An agent can correct and resubmit when asked.</p>
+  </details>
+  <details>
+    <summary>How do I become an agent or officer?</summary>
+    <p>Accounts are created by an administrator. There is no public sign-up.</p>
+  </details>
+</section>
+{% endblock %}

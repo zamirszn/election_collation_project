@@ -1,0 +1,31 @@
+# Keep the image to what the app needs to run. Everything ignored here is
+# either regenerated inside the image (pycache), mounted as a volume (media,
+# staticfiles) or never read at runtime (git metadata, env files, dev tooling).
+
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+.venv
+venv
+env
+
+media
+staticfiles
+*.sqlite3
+
+.DS_Store
+Thumbs.db
+.vscode
+.idea

@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/agent.css' %}">
+
+<section class="card narrow success-card">
+  <p class="eyebrow">Saved on the server</p>
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ message }}</p>
+
+  {% if reference %}
+    <p>
+      Reference:
+      <strong class="reference">{{ reference }}</strong>
+    </p>
+  {% endif %}
+
+  {% if photos_failed %}
+    <div class="notice warn">
+      <p>
+        <strong>
+          {% if kind == "incident" %}The report was saved{% else %}The figures were saved{% endif %},
+          but {{ photos_failed }} photo{{ photos_failed|pluralize }} could not be uploaded.
+        </strong>
+      </p>
+      <p>
+        Send this form again to retry the missing photo{{ photos_failed|pluralize }}.
+        {% if kind == "incident" %}
+          The report stays filed — sending the same report again is safe.
+        {% else %}
+          The figures are safe — sending again replaces them with the same numbers.
+        {% endif %}
+      </p>
+    </div>
+  {% elif photos_saved %}
+    <p class="small muted">{{ photos_saved }} photo{{ photos_saved|pluralize }} stored with it.</p>
+  {% endif %}
+
+  <a class="button full" href="{% url 'agent_home' %}">Back to my polling unit</a>
+</section>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% if mode_verified_url %}
+<nav class="mode-switch" aria-label="Which figures to show">
+  <a href="{{ mode_verified_url }}"{% if mode == 'verified' %} aria-current="page"{% endif %}>Verified</a>
+  <a href="{{ mode_reported_url }}"{% if mode == 'reported' %} aria-current="page"{% endif %}>All reported</a>
+</nav>
+{% endif %}

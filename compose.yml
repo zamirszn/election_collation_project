@@ -1,0 +1,92 @@
+# Production stack for one server: nginx (public), web (gunicorn), db
+# (PostgreSQL, reachable only on the compose network).
+#
+# Required values come from ./.env, which Docker Compose loads automatically.
+# The `${VAR:?message}` form stops the whole stack with the message if a value
+# is missing, rather than starting with a blank secret. See .env.example and
+# deploy/README.md.
+
+name: election-collation
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-collation}
+      POSTGRES_USER: ${POSTGRES_USER:-collation}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and fill it in}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    # Deliberately no `ports:`: the database is reachable only on the compose
+    # network, never from the host or the internet.
+
+  web:
+    build:
+      context: ./server
+    # Tagging the build lets an upgrade keep the previous image for rollback
+    # (IMAGE_TAG=...) without keeping the old source tree around.
+    image: election-collation-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-collation}
+      POSTGRES_USER: ${POSTGRES_USER:-collation}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and fill it in}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY is not set - copy .env.example to .env and fill it in}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      # 127.0.0.1 stays in the list because the container health check asks
+      # http://127.0.0.1:8000/healthz and must pass ALLOWED_HOSTS.
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+      DJANGO_HTTPS: ${DJANGO_HTTPS:-0}
+      USE_X_ACCEL_REDIRECT: "1"
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-2}
+      GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-60}
+      # The hand-written SQL lives at the repository root and is mounted
+      # read-only below; apply_sql runs it after migrations.
+      SQL_DIR: /srv/db
+    volumes:
+      - media:/srv/media
+      - static:/srv/static
+      - ./db:/srv/db:ro
+    healthcheck:
+      # python is guaranteed present; curl is not. urlopen raises on non-2xx,
+      # which makes the check fail as intended.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    # No ports: gunicorn is reachable only through nginx on the compose network.
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      # Port 80 only until the domain and certificate exist. Add "443:443"
+      # here when the HTTPS server block in deploy/nginx.conf is enabled.
+      - "80:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # Read-only: nginx serves these, Django writes them.
+      - media:/srv/media:ro
+      - static:/srv/static:ro
+
+volumes:
+  pgdata:
+  media:
+  static:

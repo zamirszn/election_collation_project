@@ -1,0 +1,78 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Elections{% endblock %}
+
+{% block console %}
+<div class="c-toolbar">
+  <a class="c-button" href="{% url 'console_election_new' %}">New election</a>
+</div>
+
+{% if elections %}
+  <div class="c-table-wrap">
+    <table class="c-table">
+      <thead>
+        <tr>
+          <th scope="col">Election</th>
+          <th scope="col">Type and date</th>
+          <th scope="col">Areas it covers</th>
+          <th scope="col">Reporting</th>
+          <th scope="col">State</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for election in elections %}
+          <tr>
+            <td>
+              <strong>{{ election.name }}</strong>
+              <span class="c-block c-muted c-small">
+                Public polling unit pages:
+                {% if election.public_pu_detail == 'all' %}all reported results{% else %}verified results only{% endif %}
+              </span>
+            </td>
+            <td>
+              {% if election.election_type %}{{ election.election_type|capfirst }}{% endif %}
+              {% if election.election_type and election.election_date %}<br>{% endif %}
+              {% if election.election_date %}{{ election.election_date|date:"j M Y" }}{% endif %}
+              {% if not election.election_type and not election.election_date %}<span class="c-muted">Not given</span>{% endif %}
+            </td>
+            <td>{{ election.scope_summary }}</td>
+            <td>
+              {{ election.progress }}
+              <span class="c-block c-muted c-small">{{ election.verified_summary }}</span>
+            </td>
+            <td>
+              {% if election.is_locked %}
+                <span class="c-badge c-badge--locked">Locked</span>
+              {% else %}
+                <span class="c-badge c-badge--done">Open</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="c-row-actions">
+                <a class="c-button c-button--secondary c-button--small" href="{% url 'console_election_edit' election.id %}">Edit</a>
+                <form method="post" action="{% url 'console_election_lock' election.id %}" class="c-inline-form">
+                  {% csrf_token %}
+                  {% if election.is_locked %}
+                    <input type="hidden" name="locked" value="0">
+                    <button type="submit" class="c-button c-button--secondary c-button--small">Unlock</button>
+                  {% else %}
+                    <input type="hidden" name="locked" value="1">
+                    <button type="submit" class="c-button c-button--secondary c-button--small">Lock</button>
+                  {% endif %}
+                </form>
+                <a class="c-button c-button--danger c-button--small" href="{% url 'console_election_delete' election.id %}">Delete</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="c-empty">
+    <p>No elections yet.</p>
+    <a class="c-button" href="{% url 'console_election_new' %}">Create the first election</a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{{ title|default:"Could not save that" }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/agent.css' %}">
+
+<section class="card narrow">
+  <h1>{{ title|default:"Could not save that" }}</h1>
+  <div class="error-box" role="alert">
+    <p>{{ message }}</p>
+  </div>
+  <a class="button full" href="{{ back_url|default:'/agent/' }}">
+    {{ back_label|default:"Back to my polling unit" }}
+  </a>
+</section>
+{% endblock %}

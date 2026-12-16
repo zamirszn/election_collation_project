@@ -1,0 +1,10 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Incident not found{% endblock %}
+
+{% block console %}
+<div class="c-empty">
+  <p>{{ message|default:"That incident could not be found." }}</p>
+  <a class="c-button c-button--secondary" href="{% url 'console_incidents' %}">Back to incidents</a>
+</div>
+{% endblock %}

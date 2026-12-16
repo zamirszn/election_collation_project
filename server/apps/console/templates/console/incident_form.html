@@ -1,0 +1,94 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Edit incident{% endblock %}
+
+{% block console %}
+<p class="c-muted c-small">
+  <a href="{% url 'console_incidents' %}">← Back to incidents</a>
+</p>
+
+{% if error %}
+  <div class="c-error" role="alert"><p>{{ error }}</p></div>
+{% endif %}
+
+<section class="c-card c-form">
+  <h2>Report as filed</h2>
+  <p class="c-muted c-small">
+    Filed {{ incident.created_at|date:"j M Y, H:i" }}
+    {% if incident.reporter_name %} by {{ incident.reporter_name }}{% endif %}.
+    Status: <strong>{{ incident.status_label }}</strong>.
+    The reporter, the retry key and the review decision are not changed by an edit.
+  </p>
+  <p class="c-incident-text">{{ incident.description|default:"No description was given." }}</p>
+  {% if images %}
+    <div class="c-incident-photos">
+      {% for url in images %}
+        <a href="{{ url }}" target="_blank" rel="noopener">
+          <img src="{{ url }}" alt="Incident photograph {{ forloop.counter }}" loading="lazy">
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<form method="post" class="c-card c-form">
+  {% csrf_token %}
+
+  <div class="c-field">
+    <label for="edit-title">Title</label>
+    <input class="field-input" id="edit-title" name="title" value="{{ form.title }}" required maxlength="200">
+  </div>
+
+  <div class="c-grid c-grid--two">
+    <div class="c-field">
+      <label for="edit-category">Category</label>
+      <select class="field-input" id="edit-category" name="category">
+        <option value="">Not categorised</option>
+        {% for value, label in categories %}
+          <option value="{{ value }}" {% if form.category == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="c-field">
+      <label for="edit-severity">Severity</label>
+      <select class="field-input" id="edit-severity" name="severity">
+        <option value="">Not stated</option>
+        {% for value, label in severities %}
+          <option value="{{ value }}" {% if form.severity == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="c-field">
+    <label for="edit-description">Description</label>
+    <textarea class="field-input" id="edit-description" name="description" rows="5">{{ form.description }}</textarea>
+  </div>
+
+  <div class="c-grid c-grid--two">
+    <div class="c-field">
+      <label for="edit-election">Election</label>
+      <select class="field-input" id="edit-election" name="election_id" required>
+        {% for election in elections %}
+          <option value="{{ election.id }}" {% if form.election_id == election.id|stringformat:"s" %}selected{% endif %}>{{ election.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="c-field">
+      <label for="edit-pu-code">Polling unit code</label>
+      <input class="field-input c-mono" id="edit-pu-code" name="pu_code" value="{{ form.pu_code }}" required
+             placeholder="e.g. 25-10-01-001">
+    </div>
+  </div>
+
+  <div class="c-field c-field--short">
+    <label for="edit-occurred">When it happened</label>
+    <input class="field-input" id="edit-occurred" name="occurred_at" type="datetime-local" value="{{ form.occurred_at }}">
+  </div>
+
+  <div class="c-actions">
+    <button type="submit" class="c-button">Save changes</button>
+    <a class="c-button c-button--secondary" href="{% url 'console_incidents' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

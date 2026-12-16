@@ -1,0 +1,118 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Your polling unit{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/agent.css' %}">
+
+<section class="hero compact">
+  <p class="eyebrow">Polling unit agent</p>
+  <h1>Your polling unit</h1>
+</section>
+
+{% include "agent/_queue.html" %}
+
+{% if pu %}
+  <section class="card unit-card">
+    <p class="unit-code">{{ pu.pu_code }}</p>
+    <h2>{{ pu.name }}</h2>
+    <p class="muted">
+      {{ pu.ward_name }} ward, {{ pu.lga_name }} LGA, {{ pu.state_name }}
+    </p>
+    <p class="small">
+      Registered voters:
+      <strong>{{ pu.registered_voters|default_if_none:"not available" }}</strong>
+    </p>
+  </section>
+
+  <h2 class="section-title">Open elections</h2>
+  {% if elections %}
+    <ul class="election-list">
+      {% for election in elections %}
+        <li class="card election-card">
+          <div class="election-head">
+            <div>
+              <h3>{{ election.name }}</h3>
+              <p class="muted small">
+                {{ election.election_type|default:"Election" }}
+                {% if election.election_date %}· {{ election.election_date|date:"j F Y" }}{% endif %}
+              </p>
+            </div>
+            <span class="status-pill status-{{ election.status|default:'none' }}">
+              {{ election.status_label }}
+            </span>
+          </div>
+
+          {% if election.status == "flagged" and election.flag_reason %}
+            <p class="flag-note">
+              Your officer asked for a correction: {{ election.flag_reason }}
+            </p>
+          {% endif %}
+
+          <div class="actions">
+            <a class="button" href="{% url 'agent_result_form' election.id %}">
+              {{ election.result_action }}
+            </a>
+            <a class="button danger" href="{% url 'agent_incident_form' election.id %}">
+              Report an incident
+            </a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="notice">
+      <p><strong>No election is open for your polling unit right now.</strong></p>
+      <p>
+        Your coordinator has to set up an election that covers this unit, or
+        unlock the one that is already there.
+        {% if locked_elections %}
+          You can still report an incident in a locked election below.
+        {% else %}
+          Check back later — nothing here needs to be done on this page.
+        {% endif %}
+      </p>
+    </div>
+  {% endif %}
+
+  {% if locked_elections %}
+    <section class="locked-elections">
+      <h2 class="section-title">Locked elections</h2>
+      <p class="small muted">
+        Results are frozen. Incident reports are still accepted.
+      </p>
+      <ul class="election-list">
+        {% for election in locked_elections %}
+          <li class="card election-card">
+            <div class="election-head">
+              <div>
+                <h3>{{ election.name }}</h3>
+                <p class="muted small">
+                  {{ election.election_type|default:"Election" }}
+                  {% if election.election_date %}· {{ election.election_date|date:"j F Y" }}{% endif %}
+                </p>
+              </div>
+              <span class="status-pill status-none">Locked</span>
+            </div>
+            <div class="actions">
+              <a class="button danger" href="{% url 'agent_incident_form' election.id %}">
+                Report an incident
+              </a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% else %}
+  <div class="notice">
+    <p><strong>No polling unit has been assigned to you yet.</strong></p>
+    <p>
+      Contact your coordinator and ask them to assign you to your polling unit.
+      You cannot enter results or report an incident until that is done.
+    </p>
+    <p class="small muted">Signed in as {{ user.full_name|default:user.email|default:user.phone }}</p>
+  </div>
+{% endif %}
+
+<script src="{% static 'js/agent-queue.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% comment %}
+One table of child areas (states under an election, LGAs under a state, wards
+under an LGA). Expects ``children`` from apps.situation.views._child_rows and
+``child_label`` / ``comparison``. Every figure is a display string.
+{% endcomment %}
+{% if children %}
+<section class="c-section" aria-labelledby="children-heading">
+  <h2 id="children-heading">{{ child_label }}</h2>
+  <div class="c-table-wrap">
+    <table class="c-table c-table--compact s-child-table">
+      <caption class="s-visually-hidden">Figures by {{ child_label|lower }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ child_label }}</th>
+          <th scope="col">Counted</th>
+          <th scope="col">Verified</th>
+          <th scope="col">Leading</th>
+          <th scope="col">Margin</th>
+          <th scope="col">Registered</th>
+          <th scope="col">Accredited</th>
+          <th scope="col">Valid</th>
+          <th scope="col">Rejected</th>
+          <th scope="col">Cast</th>
+          <th scope="col">Over-voting</th>
+          <th scope="col">Flagged, excluded</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for child in children %}
+          <tr>
+            <th scope="row">
+              <a href="{{ child.url }}">{{ child.name }}</a>
+              {% if child.bars %}
+                <span class="s-mini-bars" aria-hidden="true">
+                  {% for bar in child.bars %}
+                    <span style="width: {{ bar.width }}%; background: {{ bar.color }}"
+                          title="{{ bar.acronym }}: {{ bar.votes_display }}"></span>
+                  {% endfor %}
+                </span>
+              {% endif %}
+            </th>
+            <td class="s-nowrap">{{ child.counted_display }}</td>
+            <td class="s-nowrap">{{ child.verified_pus }}</td>
+            <td class="s-nowrap">
+              {% if child.started %}
+                <strong>{{ child.leading_display }}</strong>
+                <span class="c-muted c-small">{{ child.leading_votes_display }} · {{ child.leading_share_display }}</span>
+              {% else %}
+                <span class="c-muted">{{ child.leading_display }}</span>
+              {% endif %}
+            </td>
+            <td class="s-nowrap">{{ child.margin_display }}</td>
+            <td class="s-nowrap">{{ child.registered_display }}</td>
+            <td class="s-nowrap">{{ child.accredited_display }}</td>
+            <td class="s-nowrap">{{ child.valid_display }}</td>
+            <td class="s-nowrap">{{ child.rejected_display }}</td>
+            <td class="s-nowrap">{{ child.cast_display }}</td>
+            <td class="s-nowrap">
+              {% if child.over_voting_pus %}
+                <span class="s-flag">{{ child.over_voting_display }}</span>
+                <span class="c-muted c-small">{{ child.over_voting_votes_display }} excess</span>
+              {% else %}
+                <span class="c-muted">none</span>
+              {% endif %}
+            </td>
+            <td class="s-nowrap">
+              {% if child.flagged_pus %}
+                <span class="s-flag">{{ child.flagged_display }}</span>
+              {% else %}
+                <span class="c-muted">none</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if comparison %}
+    <div class="s-legend" aria-label="Party colours">
+      {% for item in comparison.legend %}
+        <span class="s-legend-item">
+          <span class="s-dot" style="background: {{ item.color }}" aria-hidden="true"></span>
+          {{ item.acronym }}
+        </span>
+      {% endfor %}
+    </div>
+    <p class="c-muted c-small">
+      The bars under each name compare that area with its siblings: each colour is
+      that party's share of the votes counted there.
+    </p>
+  {% endif %}
+</section>
+{% else %}
+  <p class="c-empty">
+    No {{ child_label|lower }} below this level have polling units in this election.
+  </p>
+{% endif %}

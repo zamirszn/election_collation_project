@@ -1,0 +1,492 @@
+/* Polling-unit agent pages.
+ *
+ * Built on the tokens and base components in css/app.css. Everything here is
+ * sized for a phone held in one hand: no hover-only behaviour, tap targets at
+ * least 44 px, and figures large enough to read outdoors.
+ */
+
+/* ---------- Layout bits ---------- */
+
+.section-title {
+  margin: 34px 0 12px;
+  font-size: 1.2rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.actions.spaced {
+  margin-top: 22px;
+}
+
+/* ---------- Home: the unit and its elections ---------- */
+
+.unit-card {
+  margin-bottom: 10px;
+}
+
+.unit-code {
+  margin: 0 0 4px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--green);
+}
+
+.unit-card h2 {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+}
+
+.unit-card p {
+  margin: 2px 0;
+}
+
+.election-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.election-card {
+  padding: 18px;
+}
+
+.election-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.election-head h3 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+
+.election-head p {
+  margin: 0;
+}
+
+.status-pill {
+  flex: none;
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #eef1ef;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-submitted { background: #e7eef9; color: #1d4173; }
+.status-verified { background: var(--green-soft); color: var(--green-dark); }
+.status-flagged,
+.status-dismissed { background: var(--red-soft); color: var(--red); }
+.status-reported { background: #fdf2d9; color: var(--amber); }
+.status-confirmed { background: var(--green-soft); color: var(--green-dark); }
+.status-none { background: #eef1ef; color: var(--ink-soft); }
+
+.flag-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--red);
+  border-radius: 0 8px 8px 0;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 0.95rem;
+}
+
+.notice.warn {
+  border-left-color: var(--amber);
+  background: #fdf2d9;
+}
+
+/* ---------- Buttons ---------- */
+
+.button.danger {
+  border-color: #7d1616;
+  background: var(--red);
+}
+
+.button.danger:hover,
+.button.danger:focus-visible {
+  background: #7d1616;
+}
+
+.button.secondary {
+  border-color: #b9c2bc;
+  background: #fff;
+  color: var(--ink);
+}
+
+.button.secondary:hover,
+.button.secondary:focus-visible {
+  background: #f0f2f0;
+  color: var(--ink);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Forms ---------- */
+
+.form-hint {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #eef2ef;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.field-row {
+  display: grid;
+  gap: 16px;
+}
+
+.field label {
+  line-height: 1.3;
+}
+
+.field-input {
+  font-size: 1.05rem;
+}
+
+textarea.field-input {
+  min-height: 120px;
+  resize: vertical;
+}
+
+select.field-input {
+  appearance: auto;
+}
+
+.derived {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 6px 0 18px;
+}
+
+.derived-number {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.derived-number span {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.derived-number strong {
+  font-size: clamp(1.7rem, 7vw, 2.3rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.derived-number small {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.warn-inline {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fdf2d9;
+  color: var(--amber);
+  font-size: 0.92rem;
+}
+
+/* ---------- Party rows ---------- */
+
+.party-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.party-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  cursor: text;
+}
+
+.party-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.party-name {
+  min-width: 0;
+}
+
+.party-name strong {
+  display: block;
+  font-size: 1.02rem;
+}
+
+.party-name small {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-input {
+  width: 100%;
+  min-height: 48px;
+  text-align: right;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-field {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.photo-field input[type="file"] {
+  padding: 12px;
+  font-size: 0.95rem;
+}
+
+/* ---------- Queue ---------- */
+
+.agent-queue {
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid #e5cf9b;
+  border-radius: var(--radius);
+  background: #fffaf0;
+}
+
+.queue-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.queue-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.queue-count {
+  margin: 0;
+  color: var(--amber);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.queue-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.queue-item {
+  padding: 12px;
+  border: 1px solid #ecd9ad;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.queue-item.failed {
+  border-color: #e3b4b4;
+  background: var(--red-soft);
+}
+
+.queue-state {
+  margin: 0;
+  font-weight: 700;
+}
+
+.queue-error {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 0.92rem;
+}
+
+.queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.queue-actions .button {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.92rem;
+}
+
+.queue-actions .link-button {
+  padding: 0 8px;
+}
+
+.queue-hint {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+/* The result banner on the entry forms, set by the queue script. */
+.agent-outcome {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #eef2ef;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.agent-outcome.is-sent { background: var(--green-soft); color: var(--green-dark); }
+.agent-outcome.is-queued { background: #fdf2d9; color: var(--amber); }
+.agent-outcome.is-failed { background: var(--red-soft); color: var(--red); }
+
+.agent-outcome .outcome-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: 10px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Incidents ---------- */
+
+.reported {
+  margin-top: 34px;
+}
+
+.incident-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.incident-card {
+  padding: 16px;
+}
+
+.incident-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.incident-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.incident-head p {
+  margin: 2px 0 0;
+}
+
+.incident-description {
+  margin: 10px 0 0;
+  white-space: pre-line;
+  color: var(--ink);
+}
+
+.incident-card > p {
+  margin: 8px 0 0;
+}
+
+.review-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef1ef;
+  font-size: 0.92rem;
+}
+
+/* ---------- Success / error pages ---------- */
+
+.success-card {
+  text-align: left;
+}
+
+.success-card h1 {
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+}
+
+.reference {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+.status-card {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+}
+
+.status-card p {
+  margin: 0;
+}
+
+.status-card .flag-note {
+  margin-top: 10px;
+}
+
+/* ---------- Wider screens ---------- */
+
+@media (min-width: 560px) {
+  .field-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .derived {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Officer{% endblock %}
+
+{% block content %}
+<section class="hero compact">
+  <p class="eyebrow">Officer</p>
+  <h1>{{ user.full_name|default:"Verification" }}</h1>
+  <p class="lede">Check submitted figures against the signed result sheet before they count.</p>
+</section>
+
+<section class="placeholder">
+  <h2>The verification queue is next</h2>
+  <p>Submitted units, their photos and the verify / flag actions arrive in this phase.</p>
+</section>
+{% endblock %}

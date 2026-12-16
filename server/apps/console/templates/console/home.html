@@ -1,0 +1,79 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Admin console{% endblock %}
+
+{% block console %}
+<p class="c-lede">
+  Work through these in this order. Each step needs the one before it.
+  <strong>{{ done_count }} of {{ steps|length }} done.</strong>
+</p>
+
+<section class="c-card" aria-labelledby="setup-heading">
+  <h2 id="setup-heading">Finish setting up</h2>
+  <ol class="c-checklist">
+    {% for step in steps %}
+      <li class="c-check{% if step.done %} c-check--done{% endif %}">
+        <a class="c-check-link" href="{{ step.url }}">
+          <span class="c-check-mark" aria-hidden="true">{% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+          <span class="c-check-body">
+            <span class="c-check-title">
+              {{ step.label }}
+              {% if step.done %}
+                <span class="c-badge c-badge--done">{{ step.count }} added</span>
+              {% else %}
+                <span class="c-badge c-badge--todo">Not done yet</span>
+              {% endif %}
+            </span>
+            <span class="c-muted c-small">{{ step.why }}</span>
+            {% if not step.done %}
+              <span class="c-cta">{{ step.cta }} ›</span>
+            {% endif %}
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="c-section" aria-labelledby="counts-heading">
+  <h2 id="counts-heading">What is in the console</h2>
+  <div class="c-grid c-grid--stats">
+    <a class="c-stat" href="{% url 'console_elections' %}">
+      <span class="c-stat-number">{{ counts.elections }}</span>
+      <span class="c-stat-label">Elections</span>
+      <span class="c-muted c-small">Open one to see how far it has got.</span>
+    </a>
+    <a class="c-stat" href="{% url 'console_geography' %}?level=polling_units">
+      <span class="c-stat-number">{{ counts.polling_units }}</span>
+      <span class="c-stat-label">Polling units</span>
+      <span class="c-muted c-small">Where results come from.</span>
+    </a>
+    <a class="c-stat" href="{% url 'console_parties' %}">
+      <span class="c-stat-number">{{ counts.parties }}</span>
+      <span class="c-stat-label">Parties</span>
+      <span class="c-muted c-small">On every agent's form and the public pages.</span>
+    </a>
+    <a class="c-stat" href="{% url 'console_users' %}">
+      <span class="c-stat-number">{{ counts.users }}</span>
+      <span class="c-stat-label">Users</span>
+      <span class="c-muted c-small">People who can sign in.</span>
+    </a>
+    <a class="c-stat" href="{% url 'console_elections' %}">
+      <span class="c-stat-number">{{ counts.results }}</span>
+      <span class="c-stat-label">Results sent in</span>
+      <span class="c-muted c-small">Figures received from the field.</span>
+    </a>
+  </div>
+</section>
+
+<section class="c-section" aria-labelledby="links-heading">
+  <h2 id="links-heading">Go to a section</h2>
+  <div class="c-actions">
+    <a class="c-button" href="{% url 'console_geography_import' %}">Import polling units</a>
+    <a class="c-button c-button--secondary" href="{% url 'console_elections' %}">Elections</a>
+    <a class="c-button c-button--secondary" href="{% url 'console_parties' %}">Parties</a>
+    <a class="c-button c-button--secondary" href="{% url 'console_users' %}">Users</a>
+    <a class="c-button c-button--secondary" href="{% url 'console_audit' %}">Audit log</a>
+  </div>
+</section>
+{% endblock %}

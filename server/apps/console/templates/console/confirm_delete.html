@@ -1,0 +1,31 @@
+{% extends "console/_base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block console %}
+<section class="c-card">
+  <h2>Delete {{ object_name }}?</h2>
+
+  {% if reason %}
+    <div class="c-error" role="alert">
+      <p>{{ reason }}</p>
+    </div>
+    <p class="c-muted">
+      Nothing has been deleted. Fix that first, then come back to this page.
+    </p>
+    <div class="c-actions">
+      <a class="c-button" href="{{ cancel_url }}">Go back</a>
+    </div>
+  {% else %}
+    <p>{{ warning }}</p>
+    <p class="c-muted">This action cannot be undone.</p>
+    <form method="post" action="{{ confirm_url }}">
+      {% csrf_token %}
+      <div class="c-actions">
+        <button type="submit" class="c-button c-button--danger">Yes, delete {{ object_name }}</button>
+        <a class="c-button c-button--secondary" href="{{ cancel_url }}">Cancel</a>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

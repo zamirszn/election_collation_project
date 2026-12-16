@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/console.css' %}">
+<link rel="stylesheet" href="{% static 'css/situation.css' %}">
+<div class="console situation">
+  <nav class="c-nav" aria-label="Admin console sections">
+    <a href="{% url 'console_home' %}">Overview</a>
+    <a href="{% url 'console_elections' %}">Elections</a>
+    <a href="{% url 'situation_elections' %}"
+       {% if request.resolver_match.url_name == 'situation_elections' or request.resolver_match.url_name == 'situation_election' or request.resolver_match.url_name == 'situation_state' or request.resolver_match.url_name == 'situation_lga' or request.resolver_match.url_name == 'situation_ward' or request.resolver_match.url_name == 'situation_pu' %}aria-current="page"{% endif %}>Situation room</a>
+    <a href="{% url 'situation_import' %}"
+       {% if request.resolver_match.url_name == 'situation_import' %}aria-current="page"{% endif %}>Import results</a>
+    <a href="{% url 'situation_export' %}"
+       {% if request.resolver_match.url_name == 'situation_export' %}aria-current="page"{% endif %}>Export</a>
+    <a href="{% url 'console_parties' %}">Parties</a>
+    <a href="{% url 'console_geography' %}">Geography</a>
+    <a href="{% url 'console_users' %}">Users</a>
+    <a href="{% url 'console_incidents' %}">Incidents</a>
+    <a href="{% url 'console_audit' %}">Audit log</a>
+  </nav>
+
+  {% if crumbs %}
+    <nav class="s-crumbs" aria-label="Breadcrumb">
+      {% for crumb in crumbs %}
+        {% if not forloop.first %}<span class="s-crumb-sep" aria-hidden="true">/</span>{% endif %}
+        {% if crumb.url %}
+          <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+        {% else %}
+          <span aria-current="page">{{ crumb.label }}</span>
+        {% endif %}
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if title or election %}
+    <header class="c-head s-head">
+      <div>
+        <h1>{% firstof title election.name %}</h1>
+        {% if election %}
+          <p class="c-muted">
+            {{ election.election_type|default:"Election"|capfirst }}
+            {% if election.election_date %} · {{ election.election_date|date:"j M Y" }}{% endif %}
+            {% if election.is_locked %}<span class="c-badge c-badge--locked">Locked</span>{% endif %}
+          </p>
+        {% endif %}
+      </div>
+      <div class="c-actions s-head-actions">
+        {% if election %}
+          <a class="c-button c-button--secondary c-button--small"
+             href="{% url 'situation_export' %}?election={{ election.id }}">Export</a>
+          <a class="c-button c-button--secondary c-button--small"
+             href="{% url 'situation_template' election.id %}">Blank template</a>
+        {% endif %}
+      </div>
+    </header>
+  {% endif %}
+
+  {% block situation %}{% endblock %}
+</div>
+{% endblock %}

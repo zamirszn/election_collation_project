@@ -1,0 +1,156 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}{{ title }} · Situation room{% endblock %}
+
+{% block situation %}
+<div class="s-pu-status">
+  <span class="c-badge {% if summary.status == 'flagged' %}c-badge--locked{% elif summary.reported %}c-badge--done{% else %}c-badge--todo{% endif %}">
+    {{ summary.status_label }}
+  </span>
+  {% if flag_reason %}
+    <span class="s-flag-reason">
+      {{ flag_reason }}
+      {% if flag_type %}<span class="c-muted">({{ flag_type }})</span>{% endif %}
+    </span>
+  {% endif %}
+  {% if summary.over_accredited %}
+    <span class="s-flag">More accredited voters than the register holds.</span>
+  {% endif %}
+</div>
+
+{% if summary.reported %}
+  <div class="s-pu-summary">
+    <dl class="s-stats">
+      <div class="s-stat">
+        <dt>Registered voters</dt>
+        <dd>{{ summary.registered_display }}</dd>
+      </div>
+      <div class="s-stat">
+        <dt>Accredited voters</dt>
+        <dd>{{ summary.accredited_display }}</dd>
+        <dt class="s-sub-label">Accreditation</dt>
+        <dd class="s-sub">{{ summary.accreditation_display }}</dd>
+      </div>
+      <div class="s-stat">
+        <dt>Valid votes</dt>
+        <dd>{{ summary.valid_display }}</dd>
+      </div>
+      <div class="s-stat">
+        <dt>Rejected ballots</dt>
+        <dd>{{ summary.rejected_display }}</dd>
+      </div>
+      <div class="s-stat">
+        <dt>Total votes cast</dt>
+        <dd>{{ summary.cast_display }}</dd>
+        <dt class="s-sub-label">Turnout</dt>
+        <dd class="s-sub">{{ summary.turnout_display }}</dd>
+      </div>
+      <div class="s-stat{% if summary.check_positive %} s-stat--alert{% endif %}">
+        <dt>Cast minus accredited</dt>
+        <dd>{{ summary.check_display }}</dd>
+      </div>
+    </dl>
+  </div>
+{% else %}
+  <p class="c-empty">
+    No figures have been reported for this polling unit in this election yet.
+    An admin can enter them below.
+  </p>
+{% endif %}
+
+{% include "situation/_party_rows.html" %}
+
+{% if images %}
+  <section class="c-section" aria-labelledby="sheets-heading">
+    <h2 id="sheets-heading">Result sheets</h2>
+    <div class="s-sheets">
+      {% for image in images %}
+        <figure class="s-sheet">
+          <a href="{{ image.url }}" target="_blank" rel="noopener">
+            <img src="{{ image.url }}" alt="Result sheet photograph for {{ title }}" loading="lazy">
+          </a>
+          <figcaption class="c-muted c-small">Open full size</figcaption>
+        </figure>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+<section class="c-section" aria-labelledby="enter-heading">
+  <h2 id="enter-heading">Enter or correct the figures</h2>
+
+  {% if refusal %}
+    <div class="c-error" role="alert"><p>{{ refusal }}</p></div>
+  {% endif %}
+  {% if outcome %}
+    <div class="c-success" role="status"><p>{{ outcome }}</p></div>
+  {% endif %}
+
+  {% if election.is_locked %}
+    <p class="c-empty">
+      This election is locked, so its figures are frozen. Unlock it in
+      <a href="{% url 'console_election_edit' election.id %}">the election settings</a>
+      before entering a correction.
+    </p>
+  {% else %}
+    <form class="c-form s-pu-form" method="post" enctype="multipart/form-data"
+          action="{% url 'situation_pu_save' election.id figures.ward_id figures.polling_unit_id %}">
+      {% csrf_token %}
+
+      <p class="c-muted c-small">
+        Valid votes are the party boxes added together; they are never typed
+        separately, so a total cannot disagree with its parts.
+      </p>
+
+      <div class="s-form-grid">
+        <div class="c-field">
+          <label for="accredited">Accredited voters</label>
+          <input class="field-input" type="number" inputmode="numeric" min="0" step="1"
+                 id="accredited" name="accredited" required
+                 value="{{ figures.accredited_voters|default_if_none:'' }}">
+        </div>
+        <div class="c-field">
+          <label for="rejected">Rejected votes</label>
+          <input class="field-input" type="number" inputmode="numeric" min="0" step="1"
+                 id="rejected" name="rejected" required
+                 value="{{ figures.rejected_votes|default_if_none:'' }}">
+        </div>
+      </div>
+
+      <fieldset class="c-fieldset">
+        <legend>Votes per party</legend>
+        <div class="s-form-grid">
+          {% for party in party_form %}
+            <div class="c-field">
+              <label for="party-{{ party.id }}">
+                <span class="s-dot" style="background: {{ party.color }}" aria-hidden="true"></span>
+                {{ party.acronym }}
+                <span class="c-muted c-small">{{ party.name }}</span>
+              </label>
+              <input class="field-input" type="number" inputmode="numeric" min="0" step="1"
+                     id="party-{{ party.id }}" name="party_{{ party.id }}"
+                     value="{{ party.votes }}">
+            </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="c-field">
+        <label for="photos">Result sheet photographs</label>
+        <input class="field-input c-file" type="file" id="photos" name="photos"
+               accept="image/*" capture="environment" multiple>
+        <p class="c-muted c-small">
+          Optional. Photos are compressed and stored after the figures save; a
+          photo that cannot be read never undoes the figures.
+        </p>
+      </div>
+
+      <div class="c-actions">
+        <button class="c-button" type="submit">Save the figures</button>
+        <a class="c-button c-button--secondary"
+           href="{% url 'situation_ward' election.id figures.ward_id %}">Back to the ward</a>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

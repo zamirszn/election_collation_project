@@ -1,0 +1,146 @@
+{% extends "public/base_public.html" %}
+{% load public_format %}
+
+{% block title %}{{ place.name }} · Election results{% endblock %}
+
+{% block public_content %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  {% for crumb in crumbs %}
+    {% if not forloop.first %}<span class="crumb-sep" aria-hidden="true">/</span>{% endif %}
+    {% if crumb.url %}
+      <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+    {% else %}
+      <span aria-current="page">{{ crumb.label }}</span>
+    {% endif %}
+  {% endfor %}
+</nav>
+
+<div class="page-head">
+  <div>
+    <h1>{{ place.name }}</h1>
+    <p class="muted">
+      {% if election %}
+        {{ election.name }}{% if election.election_date %} · {{ election.election_date|fmt_date }}{% endif %}
+      {% else %}
+        No election selected
+      {% endif %}
+    </p>
+  </div>
+  <div class="head-actions">
+    {% include "public/partials/_election_picker.html" %}
+    {% include "public/partials/_mode_switch.html" %}
+  </div>
+</div>
+
+{% if eid %}
+<p class="mode-note">
+  {% if mode == 'verified' %}
+    Showing verified results only. Choose <strong>All reported</strong> to include results that have not been verified.
+  {% else %}
+    Showing every reported result, including those that have not been verified.
+  {% endif %}
+</p>
+
+<section class="figures-panel"
+         id="area-figures"
+         hx-get="{% url figures_block_name pk %}{{ area_qs }}"
+         hx-trigger="every 20s"
+         hx-swap="innerHTML">
+  {% include "public/partials/_area_figures.html" %}
+</section>
+
+<section class="results-section">
+  <h2>{{ child_label }}</h2>
+  {% if children %}
+    {% if child_level == 'pu' %}
+      <p class="note">Only polling units with published results are listed here.</p>
+      <div class="table-scroll">
+        <table class="public-table">
+          <caption class="visually-hidden">Published polling unit results in this ward</caption>
+          <thead>
+            <tr>
+              <th scope="col">Polling unit</th>
+              <th scope="col" class="num">Registered</th>
+              <th scope="col" class="num">Accredited</th>
+              <th scope="col" class="num">Valid</th>
+              <th scope="col" class="num">Rejected</th>
+              <th scope="col" class="num">Cast</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for child in children %}
+            <tr>
+              <td>
+                <a href="{{ child.link_url }}">{{ child.display_name }}</a>
+                <span class="sub">{{ child.pu_code }}</span>
+              </td>
+              <td class="num">
+                {% if child.registered_voters is not None %}{{ child.registered_voters|fmt }}{% else %}not available{% endif %}
+              </td>
+              <td class="num">{{ child.accredited_voters|fmt }}</td>
+              <td class="num">{{ child.valid_votes|fmt }}</td>
+              <td class="num">{{ child.rejected_votes|fmt }}</td>
+              <td class="num">{{ child.total_votes_cast|fmt }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="table-scroll">
+        <table class="public-table">
+          <caption class="visually-hidden">Results by {{ child_label|lower }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ child_label }}</th>
+              <th scope="col" class="num">Reported / total</th>
+              <th scope="col" class="num">Verified</th>
+              <th scope="col" class="num">Registered</th>
+              <th scope="col" class="num">Accredited</th>
+              <th scope="col" class="num">Valid</th>
+              <th scope="col" class="num">Rejected</th>
+              <th scope="col" class="num">Cast</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for child in children %}
+            <tr>
+              <td><a href="{{ child.link_url }}">{{ child.display_name }}</a></td>
+              <td class="num">{{ child.reported_pus|fmt }} / {{ child.total_pus|fmt }}</td>
+              <td class="num">{{ child.verified_pus|fmt }}</td>
+              <td class="num">{% if child.registered_available %}{{ child.registered_voters|fmt }}{% else %}not available{% endif %}</td>
+              <td class="num">{{ child.shown_accredited_voters|fmt }}</td>
+              <td class="num">{{ child.shown_valid_votes|fmt }}</td>
+              <td class="num">{{ child.shown_rejected_votes|fmt }}</td>
+              <td class="num">{{ child.shown_total_votes_cast|fmt }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% if figures %}
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td class="num">{{ figures.reported_pus|fmt }} / {{ figures.total_pus|fmt }}</td>
+              <td class="num">{{ figures.verified_pus|fmt }}</td>
+              <td class="num">{% if figures.registered_available %}{{ figures.registered_voters|fmt }}{% else %}not available{% endif %}</td>
+              <td class="num">{{ figures.shown_accredited_voters|fmt }}</td>
+              <td class="num">{{ figures.shown_valid_votes|fmt }}</td>
+              <td class="num">{{ figures.shown_rejected_votes|fmt }}</td>
+              <td class="num">{{ figures.shown_total_votes_cast|fmt }}</td>
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+      </div>
+      {% if not has_child_reports %}
+      <p class="note">No results have been published for these {{ child_label|lower }} yet.</p>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <p class="empty">{{ empty_children }}</p>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty">No elections are available yet. Results will appear here once an election is set up.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}{{ title }} · Situation room{% endblock %}
+
+{% block situation %}
+{% include "situation/_summary.html" %}
+{% include "situation/_party_rows.html" %}
+
+<section class="c-section" aria-labelledby="grid-heading">
+  <h2 id="grid-heading">Polling units</h2>
+  <p class="c-muted c-small">
+    Every polling unit in this ward, reported or not. A flagged row is shown with
+    its reason and left out of the totals; an over-voted row is a real figure and
+    stays in, marked.
+  </p>
+  <div class="c-table-wrap">
+    <table class="c-table c-table--compact s-grid-table">
+      <caption class="s-visually-hidden">Polling unit results in this ward</caption>
+      <thead>
+        <tr>
+          <th scope="col">S/N</th>
+          <th scope="col">Polling unit</th>
+          <th scope="col">Status</th>
+          <th scope="col">Registered</th>
+          <th scope="col">Accredited</th>
+          {% for acronym in party_headers %}
+            <th scope="col">{{ acronym }}</th>
+          {% endfor %}
+          <th scope="col">Valid</th>
+          <th scope="col">Rejected</th>
+          <th scope="col">Cast</th>
+          <th scope="col">Check for over-voting</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in grid.rows %}
+          <tr class="{% if row.flagged %}s-row--flagged{% elif row.awaiting %}s-row--awaiting{% endif %}">
+            <td class="s-nowrap">{{ row.sn }}</td>
+            <th scope="row">
+              <a href="{{ row.url }}">{{ row.pu_name }}</a>
+              <span class="c-muted c-small s-block">{{ row.pu_code }}</span>
+              {% if row.flagged and row.flag_reason %}
+                <span class="s-flag-reason">Flagged: {{ row.flag_reason }}</span>
+              {% endif %}
+            </th>
+            <td class="s-nowrap">
+              <span class="c-badge {% if row.flagged %}c-badge--locked{% elif row.reported %}c-badge--done{% else %}c-badge--todo{% endif %}">
+                {{ row.status_label }}
+              </span>
+            </td>
+            <td class="s-nowrap">{{ row.registered_display }}</td>
+            <td class="s-nowrap{% if row.over_accredited %} s-check--positive{% endif %}">
+              {{ row.accredited_display }}
+              {% if row.over_accredited %}
+                <span class="c-muted c-small s-block">+{{ row.over_accredited_excess }} over register</span>
+              {% endif %}
+            </td>
+            {% for cell in row.party_cells %}
+              <td class="s-nowrap">{{ cell.display }}</td>
+            {% endfor %}
+            <td class="s-nowrap">{{ row.valid_display }}</td>
+            <td class="s-nowrap">{{ row.rejected_display }}</td>
+            <td class="s-nowrap">{{ row.cast_display }}</td>
+            <td class="s-nowrap{% if row.check_positive %} s-check--positive{% endif %}">
+              {{ row.check_display }}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="2">
+            {{ grid.totals.counted_display }}
+          </th>
+          <td></td>
+          <td class="s-nowrap">{{ grid.totals.registered_display }}</td>
+          <td class="s-nowrap">{{ grid.totals.accredited_display }}</td>
+          {% for cell in grid.totals.party_displays %}
+            <td class="s-nowrap">{{ cell.display }}</td>
+          {% endfor %}
+          <td class="s-nowrap">{{ grid.totals.valid_display }}</td>
+          <td class="s-nowrap">{{ grid.totals.rejected_display }}</td>
+          <td class="s-nowrap">{{ grid.totals.cast_display }}</td>
+          <td class="s-nowrap{% if grid.totals.over_voting_pus %} s-check--positive{% endif %}">
+            {{ grid.totals.check_display }}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="c-muted c-small">
+    The check column is votes cast minus accredited voters, per polling unit.
+    A positive number is an over-vote. The total row counts affected units and
+    their excess votes; it is never a signed net.
+  </p>
+</section>
+{% endblock %}

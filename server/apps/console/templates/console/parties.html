@@ -1,0 +1,51 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Parties{% endblock %}
+
+{% block console %}
+<div class="c-toolbar">
+  <a class="c-button" href="{% url 'console_party_new' %}">Add party</a>
+</div>
+
+{% if parties %}
+  <div class="c-table-wrap">
+    <table class="c-table">
+      <thead>
+        <tr>
+          <th scope="col">Party</th>
+          <th scope="col">Full name</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for party in parties %}
+          <tr>
+            <td>
+              <span class="c-party">
+                {% if party.logo_url %}
+                  <img class="c-party-logo" src="{{ party.logo_url }}" alt="">
+                {% else %}
+                  <span class="c-party-badge" style="background: {{ party.color|default:'#475569' }}">{{ party.acronym|slice:":4" }}</span>
+                {% endif %}
+                <strong>{{ party.acronym }}</strong>
+              </span>
+            </td>
+            <td>{{ party.name }}</td>
+            <td>
+              <div class="c-row-actions">
+                <a class="c-button c-button--secondary c-button--small" href="{% url 'console_party_edit' party.id %}">Edit</a>
+                <a class="c-button c-button--danger c-button--small" href="{% url 'console_party_delete' party.id %}">Delete</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="c-empty">
+    <p>No parties yet. The agent's result form shows one box per party, so add them before agents start.</p>
+    <a class="c-button" href="{% url 'console_party_new' %}">Add the first party</a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}Import results · Admin{% endblock %}
+
+{% block situation %}
+<p class="c-lede">
+  One tab per ward, in the same shape as the ward sheets. The importer reads the
+  whole workbook before it writes anything: an unknown column, a blank heading
+  over figures, or a bad row stops the import and names what to fix.
+</p>
+
+<section class="c-card">
+  <form class="c-form" method="post" enctype="multipart/form-data"
+        action="{% url 'situation_import' %}">
+    {% csrf_token %}
+
+    <div class="c-field c-field--short">
+      <label for="election">Election</label>
+      <select class="field-input" id="election" name="election" required>
+        <option value="">Choose an election</option>
+        {% for item in elections %}
+          <option value="{{ item.id }}"
+            {% if election and item.id == election.id %}selected{% elif not election and item.id == chosen %}selected{% endif %}>
+            {{ item.name }}{% if item.election_date %} — {{ item.election_date|date:"j M Y" }}{% endif %}{% if item.is_locked %} (locked){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="c-field">
+      <label for="workbook">Workbook</label>
+      <input class="field-input c-file" type="file" id="workbook" name="workbook"
+             accept=".xlsx,.xlsm,.csv" required>
+      <p class="c-muted c-small">
+        .xlsx, .xlsm or .csv. Each results tab needs the polling unit code,
+        accredited voters, rejected votes and one column per party.
+      </p>
+    </div>
+
+    <label class="c-check-line">
+      <input type="checkbox" name="force" value="1" {% if force %}checked{% endif %}>
+      <span>
+        <strong>Re-import results that have already been verified or flagged.</strong>
+        <span class="c-muted c-small c-block">
+          Without this, a result an officer has verified is left alone. With it,
+          changed figures are written and the result goes back to the verification
+          queue.
+        </span>
+      </span>
+    </label>
+
+    {% if election %}
+      <p class="c-muted c-small">
+        Need the right shape? <a href="{% url 'situation_template' election.id %}">Download the blank template for this election</a>.
+      </p>
+    {% endif %}
+
+    <div class="c-actions">
+      <button class="c-button" type="submit">Check and import</button>
+      <a class="c-button c-button--secondary" href="{% url 'situation_export' %}">Export instead</a>
+    </div>
+  </form>
+</section>
+
+{% if outcome %}
+  <div class="c-success" role="status">
+    <p>{{ outcome }}</p>
+    {% if report %}
+      <p class="c-small">
+        {{ report.added_display }} added · {{ report.updated_display }} updated
+        {% if report.requeued %}· {{ report.requeued_display }} sent back for verification{% endif %}
+      </p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if refusal %}
+  <div class="c-error" role="alert">
+    <p>{{ refusal }}</p>
+    {% if nothing_imported %}<p class="c-small">Nothing has been written to the database.</p>{% endif %}
+  </div>
+{% endif %}
+
+{% if errors %}
+  <section class="c-section" aria-labelledby="errors-heading">
+    <h2 id="errors-heading">Rows to fix</h2>
+    <ol class="c-error-list s-error-list">
+      {% for error in errors %}
+        <li>
+          {% if error.sheet %}<strong>{{ error.sheet }}</strong>{% if error.line %} line {{ error.line }}{% endif %}: {% endif %}
+          {{ error.text }}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endif %}
+
+{% if tabs %}
+  <section class="c-section" aria-labelledby="tabs-heading">
+    <h2 id="tabs-heading">What is in this workbook</h2>
+    <p class="c-muted c-small">
+      {{ ready }} row{{ ready|pluralize }} ready to import
+      {% if party_cols %}· party columns: {{ party_cols|join:", " }}{% endif %}
+      {% if unfilled %}· {{ unfilled }} unfilled template row{{ unfilled|pluralize }} skipped{% endif %}
+      {% if totals %}· {{ totals }} total row{{ totals|pluralize }} skipped{% endif %}
+    </p>
+    <div class="c-table-wrap">
+      <table class="c-table c-table--compact">
+        <caption class="s-visually-hidden">Rows by tab</caption>
+        <thead>
+          <tr>
+            <th scope="col">Tab</th>
+            <th scope="col">Rows to import</th>
+            <th scope="col">Rows to fix</th>
+            <th scope="col">Unfilled</th>
+            <th scope="col">Total rows</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tab in tabs %}
+            <tr>
+              <th scope="row">{{ tab.name }}</th>
+              <td>{{ tab.good }}</td>
+              <td{% if tab.errors %} class="s-flag"{% endif %}>{{ tab.errors }}</td>
+              <td>{{ tab.unfilled }}</td>
+              <td>{{ tab.totals }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if skipped %}
+      <p class="c-muted c-small">
+        Not results tabs, so skipped: {{ skipped|join:", " }}.
+      </p>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% if review %}
+  <section class="c-section" aria-labelledby="review-heading">
+    <h2 id="review-heading">Read this before importing</h2>
+    <p class="c-muted c-small">
+      These findings do not stop an import. They are the things that have gone
+      wrong in real workbooks, listed so you can check the sheet first.
+    </p>
+    <ul class="s-review">
+      {% for finding in review %}
+        <li>{{ finding }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% endblock %}

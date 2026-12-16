@@ -1,0 +1,154 @@
+{% extends "console/_base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block console %}
+{% if error %}
+  <div class="c-error" role="alert"><p>{{ error }}</p></div>
+{% endif %}
+
+{% if not is_new %}
+  <p class="c-muted">
+    Signed in as <strong>{{ user_row.full_name|default:user_row.email|default:user_row.phone }}</strong>.
+    {% if user_row.disabled %}<span class="c-badge c-badge--locked">Disabled</span>{% endif %}
+    Current area: {{ assignment }}.
+  </p>
+{% endif %}
+
+<div class="c-tabs" role="group" aria-label="Choose a role">
+  {% for link in role_links %}
+    <a class="c-tab{% if link.active %} c-tab--active{% endif %}" href="{{ link.url }}">{{ link.label }}</a>
+  {% endfor %}
+</div>
+
+<form method="post" class="c-card c-form">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="save">
+  <input type="hidden" name="role" value="{{ role }}">
+
+  <div class="c-field">
+    <label for="user-name">Full name</label>
+    <input class="field-input" id="user-name" name="full_name" value="{{ form.full_name }}" required>
+  </div>
+
+  <div class="c-grid c-grid--two">
+    <div class="c-field">
+      <label for="user-email">Email address</label>
+      <input class="field-input" id="user-email" name="email" type="email" value="{{ form.email }}"
+             inputmode="email" autocomplete="off">
+    </div>
+    <div class="c-field">
+      <label for="user-phone">Phone number</label>
+      <input class="field-input" id="user-phone" name="phone" type="tel" value="{{ form.phone }}"
+             inputmode="tel" autocomplete="off" placeholder="e.g. 08012345678">
+    </div>
+  </div>
+  <p class="c-muted c-small">Give an email address, a phone number, or both. The person signs in with either.</p>
+
+  {% if role == 'agent' %}
+    <div class="c-field">
+      <label for="user-pu-code">Polling unit code</label>
+      <input class="field-input c-mono" id="user-pu-code" name="pu_code" value="{{ form.pu_code }}"
+             placeholder="e.g. 25-10-01-001">
+      <p class="c-muted c-small">The agent reports from this polling unit. The code is the one on the register.</p>
+    </div>
+  {% elif role == 'ward_officer' %}
+    <div class="c-field">
+      <label for="user-ward">Ward</label>
+      <select class="field-input" id="user-ward" name="ward_id">
+        <option value="">Choose a ward</option>
+        {% for group in ward_groups %}
+          <optgroup label="{{ group.label }}">
+            {% for option in group.options %}
+              <option value="{{ option.id }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+  {% elif role == 'lga_officer' %}
+    <div class="c-field">
+      <label for="user-lga">Local government area</label>
+      <select class="field-input" id="user-lga" name="lga_id">
+        <option value="">Choose a local government area</option>
+        {% for option in lga_options %}
+          <option value="{{ option.id }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% else %}
+    <p class="c-muted c-small">An administrator has no polling unit or area. They can see and change everything.</p>
+  {% endif %}
+
+  {% if is_new %}
+    <div class="c-field">
+      <label for="user-password">Password (at least 8 characters)</label>
+      <input class="field-input" id="user-password" name="password" type="password" minlength="8" required
+             autocomplete="new-password">
+      <p class="c-muted c-small">Share it privately. The person can change it after signing in.</p>
+    </div>
+  {% endif %}
+
+  <div class="c-actions">
+    <button type="submit" class="c-button">{% if is_new %}Create user{% else %}Save changes{% endif %}</button>
+    <a class="c-button c-button--secondary" href="{% url 'console_users' %}">Cancel</a>
+  </div>
+</form>
+
+{% if not is_new %}
+  <section class="c-card c-form" aria-labelledby="password-heading">
+    <h2 id="password-heading">Reset password</h2>
+    {% if password_error %}
+      <div class="c-error" role="alert"><p>{{ password_error }}</p></div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="password">
+      <div class="c-field c-field--short">
+        <label for="new-password">New password (at least 8 characters)</label>
+        <input class="field-input" id="new-password" name="new_password" type="password" minlength="8"
+               required autocomplete="new-password">
+      </div>
+      <div class="c-actions">
+        <button type="submit" class="c-button c-button--secondary">Change password</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="c-card c-form" aria-labelledby="status-heading">
+    <h2 id="status-heading">Account status</h2>
+    {% if toggle_error %}
+      <div class="c-error" role="alert"><p>{{ toggle_error }}</p></div>
+    {% endif %}
+    {% if user_row.disabled %}
+      <p>This account is disabled. It keeps its login, but it has no access.</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle">
+        <input type="hidden" name="disabled" value="0">
+        <div class="c-actions">
+          <button type="submit" class="c-button">Enable account</button>
+        </div>
+      </form>
+    {% else %}
+      <p>Disabling the account takes away access immediately. The person can sign in again only after an administrator enables it.</p>
+      {% if is_self %}
+        <p class="c-muted">You cannot disable your own account.</p>
+      {% else %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="toggle">
+          <input type="hidden" name="disabled" value="1">
+          <label class="c-check-line">
+            <input type="checkbox" name="confirm" value="yes" required>
+            <span>I understand this account will lose access immediately.</span>
+          </label>
+          <div class="c-actions">
+            <button type="submit" class="c-button c-button--danger">Disable account</button>
+          </div>
+        </form>
+      {% endif %}
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Import polling units{% endblock %}
+
+{% block console %}
+<section class="c-card" aria-labelledby="import-heading">
+  <h2 id="import-heading">Upload a register</h2>
+  <p>
+    A CSV, <code>.xlsx</code> or <code>.xlsm</code> file with one row per polling
+    unit. A polling unit whose code already exists is updated; a new code is
+    added. States, local government areas and wards are created by name when they
+    are missing, so importing the same file twice is safe.
+  </p>
+  <p class="c-muted c-small">
+    Columns: <code>{{ columns|join:", " }}</code>. The first row is the header.
+    <code>registered_voters</code> may be left blank where no register is published.
+  </p>
+
+  <form method="post" enctype="multipart/form-data" class="c-form">
+    {% csrf_token %}
+    <div class="c-field">
+      <label for="register-file">Choose a file</label>
+      <input class="field-input c-file" id="register-file" name="file" type="file"
+             accept=".csv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+             required>
+    </div>
+    <div class="c-actions">
+      <button type="submit" class="c-button">Import polling units</button>
+      <a class="c-button c-button--secondary" href="{% url 'console_geography_template' %}">Download CSV template</a>
+    </div>
+  </form>
+</section>
+
+{% if error %}
+  <div class="c-error" role="alert">
+    <p>{{ error }}</p>
+    {% if row_errors %}
+      <ul class="c-error-list">
+        {% for problem in row_errors|slice:":10" %}
+          <li>{{ problem }}</li>
+        {% endfor %}
+        {% if row_errors|length > 10 %}
+          <li>…and {{ row_errors|length|add:"-10" }} more.</li>
+        {% endif %}
+      </ul>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if result %}
+  <div class="c-success" role="status">
+    <p>
+      Import finished: <strong>{{ result.added }} added</strong>,
+      <strong>{{ result.updated }} updated</strong>.
+    </p>
+    <a class="c-button c-button--secondary" href="{% url 'console_geography' %}?level=polling_units">See the polling units</a>
+  </div>
+{% endif %}
+
+<section class="c-section">
+  <h2>What the file should look like</h2>
+  <div class="c-table-wrap">
+    <table class="c-table">
+      <thead>
+        <tr>
+          {% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Lagos</td><td>Ikeja</td><td>Ward 01</td>
+          <td class="c-mono">25-10-01-001</td><td>Primary School I</td><td>1250</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
