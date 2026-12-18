@@ -1,0 +1,32 @@
+{% comment %}
+Party totals with a bar per party. Expects ``party_rows`` from
+apps.situation.views._party_rows: votes, share and bar widths are precomputed.
+{% endcomment %}
+{% if party_rows %}
+<section class="c-section s-parties" aria-labelledby="party-heading">
+  <h2 id="party-heading">Party votes</h2>
+  <ol class="s-party-list">
+    {% for row in party_rows %}
+      <li class="s-party">
+        <div class="s-party-head">
+          <span class="s-party-name">
+            <span class="s-dot" style="background: {{ row.color }}" aria-hidden="true"></span>
+            <strong>{{ row.acronym }}</strong>
+            <span class="c-muted c-small">{{ row.name }}</span>
+          </span>
+          <span class="s-party-figures">
+            <strong>{{ row.votes_display }}</strong>
+            <span class="c-muted c-small">{{ row.share_display }}</span>
+          </span>
+        </div>
+        <div class="s-party-track">
+          <span class="s-party-fill" style="width: {{ row.bar_pct }}%; background: {{ row.color }}"></span>
+        </div>
+        {% if row.verified_votes %}
+          <span class="c-muted c-small">{{ row.verified_display }} of these verified</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}

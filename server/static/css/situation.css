@@ -1,0 +1,377 @@
+/* The admin situation room. Loaded after console.css; every class is prefixed
+   with s- so it cannot collide with the console or the public pages. */
+
+/* --- Breadcrumbs -------------------------------------------------------- */
+
+.s-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.s-crumbs a { font-weight: 600; }
+.s-crumbs [aria-current="page"] { color: var(--ink); font-weight: 700; }
+.s-crumb-sep { color: #9aa7a0; }
+
+/* --- Page head ---------------------------------------------------------- */
+
+.s-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: none;
+}
+
+.s-head-actions { flex: 0 0 auto; }
+
+/* --- Summary ------------------------------------------------------------ */
+
+.s-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.s-progress { display: flex; flex-direction: column; gap: 6px; }
+
+.s-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.s-progress-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9ede9;
+}
+
+.s-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+}
+
+.s-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.s-stat {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcfb;
+}
+
+.s-stat dt {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.s-stat dd {
+  margin: 2px 0 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.s-stat .s-sub-label {
+  margin-top: 8px;
+  font-size: 0.72rem;
+}
+
+.s-stat .s-sub {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.s-stat--alert { border-color: #e3b4b4; background: var(--red-soft); }
+.s-stat--alert dd { color: var(--red); }
+
+/* --- Integrity sentences ------------------------------------------------ */
+
+.s-integrity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--green);
+  border-radius: 0 10px 10px 0;
+  background: #f4f8f5;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  list-style: none;
+}
+
+.s-integrity li { margin: 0; }
+.s-integrity .s-alert {
+  color: var(--red);
+  font-weight: 650;
+}
+
+.s-integrity--compact {
+  padding: 8px 12px;
+  font-size: 0.86rem;
+}
+
+/* --- Party bars --------------------------------------------------------- */
+
+.s-party-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s-party {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.s-party-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.s-party-name,
+.s-party-figures {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.s-party-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf0ed;
+}
+
+.s-party-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  min-width: 2px;
+}
+
+.s-party-list--compact .s-party-track { height: 6px; }
+
+.s-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+/* --- Child table -------------------------------------------------------- */
+
+.s-child-table th[scope="row"] { font-weight: 650; }
+.s-nowrap { white-space: nowrap; }
+.s-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.s-mini-bars {
+  display: flex;
+  height: 6px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef1ee;
+}
+
+.s-mini-bars span { display: block; height: 100%; }
+
+.s-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 10px;
+}
+
+.s-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.s-flag { color: var(--red); font-weight: 700; }
+
+/* --- Election list ------------------------------------------------------ */
+
+.s-election-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.s-election-card { display: flex; flex-direction: column; gap: 12px; }
+
+.s-election-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.s-election-head h2 { margin: 0 0 2px; font-size: 1.35rem; }
+.s-election-head h2 a { color: var(--ink); text-decoration: none; }
+.s-election-head h2 a:hover { text-decoration: underline; }
+
+.s-election-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.s-election-progress strong {
+  color: var(--green-dark);
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+/* --- Ward grid ---------------------------------------------------------- */
+
+.s-grid-table th[scope="row"] { min-width: 190px; }
+.s-row--awaiting { background: #fcfcfa; }
+.s-row--awaiting td,
+.s-row--awaiting th { color: #6c7a72; }
+
+.s-row--flagged {
+  background: var(--red-soft);
+}
+
+.s-row--flagged td,
+.s-row--flagged th { color: var(--red); }
+
+.s-check--positive {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.s-block { display: block; }
+
+.s-flag-reason {
+  display: block;
+  margin-top: 3px;
+  color: var(--red);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+/* --- Polling unit ------------------------------------------------------- */
+
+.s-pu-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.s-pu-summary { display: flex; flex-direction: column; }
+
+.s-sheets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.s-sheet {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.s-sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.s-sheet figcaption { margin-top: 6px; text-align: center; }
+
+.s-pu-form { max-width: 900px; }
+
+.s-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* --- Import ------------------------------------------------------------- */
+
+.s-error-list { color: var(--red); }
+
+.s-review {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px 12px 32px;
+  border: 1px solid #e8d9ae;
+  border-radius: 10px;
+  background: #fdf8ea;
+  color: #6e4c00;
+  font-size: 0.92rem;
+}
+
+/* --- Small -------------------------------------------------------------- */
+
+.s-rule {
+  margin: 20px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 760px) {
+  .s-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .s-sheets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .s-form-grid { grid-template-columns: 1fr; }
+  .s-stats { grid-template-columns: 1fr; }
+}

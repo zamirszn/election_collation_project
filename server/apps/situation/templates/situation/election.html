@@ -1,0 +1,9 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}{{ election.name }} · Situation room{% endblock %}
+
+{% block situation %}
+{% include "situation/_summary.html" %}
+{% include "situation/_party_rows.html" %}
+{% include "situation/_children.html" %}
+{% endblock %}

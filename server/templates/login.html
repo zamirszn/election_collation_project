@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+  <h1>Staff sign in</h1>
+  <p class="muted">Use the email address or phone number given to you by your administrator.</p>
+
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="error-box" role="alert">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+      {{ form.username }}
+      {% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <button class="button full" type="submit">Sign in</button>
+  </form>
+
+  <p class="muted small">
+    Cannot sign in? Ask your administrator to reset your password.
+  </p>
+</section>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Users{% endblock %}
+
+{% block console %}
+<div class="c-toolbar">
+  <a class="c-button" href="{% url 'console_user_new' %}">Add user</a>
+</div>
+
+<form method="get" class="c-search">
+  <label class="c-search-label" for="user-search">Find a person</label>
+  <div class="c-search-row">
+    <input class="field-input" id="user-search" name="q" type="search" value="{{ q }}"
+           placeholder="Search by name, email or phone">
+    <button type="submit" class="c-button c-button--secondary">Search</button>
+    {% if q %}<a class="c-button c-button--secondary" href="{% url 'console_users' %}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<p class="c-muted c-small">
+  <strong>{{ total }}</strong> {% if q %}people match “{{ q }}”{% else %}people{% endif %}.
+</p>
+
+{% if page_obj.object_list %}
+  <div class="c-table-wrap">
+    <table class="c-table">
+      <thead>
+        <tr>
+          <th scope="col">Person</th>
+          <th scope="col">Role</th>
+          <th scope="col">Contact</th>
+          <th scope="col">Works at</th>
+          <th scope="col">State</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for person in page_obj.object_list %}
+          <tr>
+            <td>
+              <strong>{{ person.full_name|default:"No name" }}</strong>
+              {% if person.id|stringformat:"s" == request.user.pk|stringformat:"s" %}
+                <span class="c-badge">You</span>
+              {% endif %}
+            </td>
+            <td>{{ person.role_label }}</td>
+            <td>
+              {% if person.email %}<span class="c-block">{{ person.email }}</span>{% endif %}
+              {% if person.phone %}<span class="c-block c-muted">{{ person.phone }}</span>{% endif %}
+              {% if not person.email and not person.phone %}<span class="c-muted">No contact details</span>{% endif %}
+            </td>
+            <td>{{ person.assignment }}</td>
+            <td>
+              {% if person.disabled %}
+                <span class="c-badge c-badge--locked">Disabled</span>
+              {% else %}
+                <span class="c-badge c-badge--done">Enabled</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="c-row-actions">
+                <a class="c-button c-button--secondary c-button--small" href="{% url 'console_user_edit' person.id %}">Edit</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "console/_pager.html" %}
+{% else %}
+  <div class="c-empty">
+    {% if q %}
+      <p>No one matches “{{ q }}”.</p>
+      <a class="c-button c-button--secondary" href="{% url 'console_users' %}">Clear the search</a>
+    {% else %}
+      <p>No users yet. Add the people who will send in results and check them.</p>
+      <a class="c-button" href="{% url 'console_user_new' %}">Add the first user</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% comment %}
+The browser queue is drawn by static/js/agent-queue.js. It stays hidden when
+JavaScript is off, because there is no queue without it.
+{% endcomment %}
+<section class="agent-queue" data-agent-queue hidden aria-label="Saved on this phone">
+  <div class="queue-head">
+    <h2>On this phone</h2>
+    <p class="queue-count" data-queue-count>Checking…</p>
+  </div>
+  <ul class="queue-list" data-queue-list></ul>
+  <p class="queue-hint">
+    Anything waiting here sends by itself every 30 seconds while this page is
+    open, and as soon as the phone is back online.
+  </p>
+</section>

@@ -1,0 +1,145 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Results — {{ election.name }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/agent.css' %}">
+
+<section class="hero compact">
+  <p class="eyebrow">{{ election.name }}</p>
+  <h1>Enter results</h1>
+  <p class="lede">
+    {{ pu.pu_code }} · {{ pu.name }}<br>
+    <span class="small muted">{{ pu.ward_name }} ward, {{ pu.lga_name }} LGA, {{ pu.state_name }}</span>
+  </p>
+</section>
+
+<a class="back-link" href="{% url 'agent_home' %}">← Back to my polling unit</a>
+
+{% include "agent/_queue.html" %}
+
+<div class="agent-outcome" data-agent-outcome role="status" aria-live="polite" hidden></div>
+
+{% if locked %}
+  <div class="notice warn">
+    <p><strong>{{ locked_reason }}</strong></p>
+    <p>You can still report an incident for this election.</p>
+  </div>
+{% endif %}
+
+{% if existing %}
+  <div class="card status-card">
+    <p>
+      <span class="status-pill status-{{ existing.status }}">{{ existing.status_label }}</span>
+      {% if existing.image_count %}
+        <span class="small muted">· {{ existing.image_count }} photo{{ existing.image_count|pluralize }} already uploaded</span>
+      {% endif %}
+    </p>
+    {% if existing.status == "flagged" and existing.flag_reason %}
+      <p class="flag-note">Your officer asked for a correction: {{ existing.flag_reason }}</p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if parties %}
+  <form class="form" method="post" action="{% url 'agent_submit' %}"
+        enctype="multipart/form-data" data-agent-form data-kind="result">
+    {% csrf_token %}
+    <input type="hidden" name="election_id" value="{{ election.id }}">
+
+    <p class="form-hint">
+      Put a whole number in <strong>every</strong> party box — use <strong>0</strong>
+      where a party got no votes. Valid votes and the total are worked out for you.
+    </p>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="accredited">Accredited voters</label>
+        <input class="field-input" id="accredited" name="accredited" type="number"
+               inputmode="numeric" min="0" step="1" value="{{ accredited_initial }}"
+               required {% if locked %}disabled{% endif %}>
+        <p class="small muted">
+          Registered at this unit: {{ pu.registered_voters|default_if_none:"not available" }}
+        </p>
+      </div>
+      <div class="field">
+        <label for="rejected">Rejected votes</label>
+        <input class="field-input" id="rejected" name="rejected" type="number"
+               inputmode="numeric" min="0" step="1" value="{{ rejected_initial }}"
+               required {% if locked %}disabled{% endif %}>
+      </div>
+    </div>
+
+    <div class="derived" aria-live="polite">
+      <div class="derived-number">
+        <span>Valid votes</span>
+        <strong data-valid-output>{{ initial_valid }}</strong>
+        <small>Worked out from the party boxes</small>
+      </div>
+      <div class="derived-number">
+        <span>Total votes cast</span>
+        <strong data-total-output>{{ initial_total }}</strong>
+        <small>Valid plus rejected</small>
+      </div>
+    </div>
+
+    <p class="warn-inline" data-overvote-warning hidden>
+      More total votes cast than accredited voters. This is recorded and flagged
+      for an officer — it does not stop the result.
+    </p>
+
+    <h2 class="section-title">Votes per party</h2>
+    <div class="party-list">
+      {% for party in parties %}
+        <label class="party-row" for="party-{{ party.id }}">
+          <span class="party-mark" aria-hidden="true"
+                style="background: {{ party.color|default:'#475569' }}">
+            {{ party.acronym|slice:":4" }}
+          </span>
+          <span class="party-name">
+            <strong>{{ party.acronym }}</strong>
+            <small>{{ party.name }}</small>
+          </span>
+          <input class="field-input party-input" id="party-{{ party.id }}"
+                 name="party_{{ party.id }}" type="number" inputmode="numeric"
+                 min="0" step="1" value="{{ party.votes }}" data-party-vote
+                 aria-label="{{ party.acronym }} votes"
+                 {% if locked %}disabled{% endif %}>
+        </label>
+      {% endfor %}
+    </div>
+
+    <div class="field photo-field">
+      <label for="photos">Photo of the signed result sheet (EC8A)</label>
+      <input class="field-input" id="photos" name="photos" type="file"
+             accept="image/*" capture="environment" multiple
+             {% if locked %}disabled{% endif %}>
+      <p class="small muted">
+        Take one or more photos. They are shrunk and stored with the figures;
+        a photo that fails does not undo the figures.
+      </p>
+    </div>
+
+    {% if not locked %}
+      <button class="button full" type="submit" data-submit-button>
+        Submit results
+      </button>
+    {% endif %}
+  </form>
+{% else %}
+  <div class="notice warn">
+    <p><strong>There are no parties to record votes for yet.</strong></p>
+    <p>
+      An administrator has to add the parties before results can be entered.
+      Tell your coordinator, then come back to this page.
+    </p>
+  </div>
+{% endif %}
+
+<div class="actions spaced">
+  <a class="button danger" href="{% url 'agent_incident_form' election.id %}">
+    Report an incident
+  </a>
+</div>
+
+<script src="{% static 'js/agent-queue.js' %}" defer></script>
+{% endblock %}

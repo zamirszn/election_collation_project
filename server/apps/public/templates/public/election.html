@@ -1,0 +1,96 @@
+{% extends "public/base_public.html" %}
+{% load public_format %}
+
+{% block title %}{{ election.name }} · Election results{% endblock %}
+
+{% block public_content %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{% url 'public_results' %}">All results</a>
+  <span class="crumb-sep" aria-hidden="true">/</span>
+  <span aria-current="page">{{ election.name }}</span>
+</nav>
+
+<div class="page-head">
+  <div>
+    <h1>{{ election.name }}</h1>
+    <p class="muted">
+      {{ election.election_type|title_case|default:"Election" }}
+      {% if election.election_date %} · {{ election.election_date|fmt_date }}{% endif %}
+    </p>
+  </div>
+  <div class="head-actions">
+    {% include "public/partials/_mode_switch.html" %}
+  </div>
+</div>
+<p class="mode-note">
+  {% if mode == 'verified' %}
+    Showing verified results only. Choose <strong>All reported</strong> to include results that have not been verified.
+  {% else %}
+    Showing every reported result, including those that have not been verified.
+  {% endif %}
+</p>
+
+<section class="figures-panel"
+         id="election-figures"
+         hx-get="{% url 'public_election_figures_block' eid %}{% if mode == 'reported' %}?m=reported{% endif %}"
+         hx-trigger="every 20s"
+         hx-swap="innerHTML">
+  {% include "public/partials/_election_figures.html" %}
+</section>
+
+<section class="results-section">
+  <h2>Local governments</h2>
+  {% if lgas %}
+    <div class="table-scroll">
+      <table class="public-table">
+        <caption class="visually-hidden">Results by local government</caption>
+        <thead>
+          <tr>
+            <th scope="col">Local government</th>
+            <th scope="col">State</th>
+            <th scope="col" class="num">Reported / total</th>
+            <th scope="col" class="num">Verified</th>
+            <th scope="col" class="num">Registered</th>
+            <th scope="col" class="num">Accredited</th>
+            <th scope="col" class="num">Valid</th>
+            <th scope="col" class="num">Rejected</th>
+            <th scope="col" class="num">Cast</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lga in lgas %}
+          <tr>
+            <td><a href="{% url 'public_lga' lga.lga_id %}?e={{ eid }}">{{ lga.lga_name }}</a></td>
+            <td>{{ lga.state_name }}</td>
+            <td class="num">{{ lga.reported_pus|fmt }} / {{ lga.total_pus|fmt }}</td>
+            <td class="num">{{ lga.verified_pus|fmt }}</td>
+            <td class="num">{% if lga.registered_available %}{{ lga.registered_voters|fmt }}{% else %}not available{% endif %}</td>
+            <td class="num">{{ lga.shown_accredited_voters|fmt }}</td>
+            <td class="num">{{ lga.shown_valid_votes|fmt }}</td>
+            <td class="num">{{ lga.shown_rejected_votes|fmt }}</td>
+            <td class="num">{{ lga.shown_total_votes_cast|fmt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="2">Total</th>
+            <td class="num">{{ election.reported_pus|fmt }} / {{ election.total_pus|fmt }}</td>
+            <td class="num">{{ election.verified_pus|fmt }}</td>
+            <td class="num">{% if election.registered_available %}{{ election.registered_voters|fmt }}{% else %}not available{% endif %}</td>
+            <td class="num">{{ election.shown_accredited_voters|fmt }}</td>
+            <td class="num">{{ election.shown_valid_votes|fmt }}</td>
+            <td class="num">{{ election.shown_rejected_votes|fmt }}</td>
+            <td class="num">{{ election.shown_total_votes_cast|fmt }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% if not has_reports %}
+    <p class="note">No results have been published for this election yet. The local governments are listed so you can see where polling units will report.</p>
+    {% endif %}
+  {% else %}
+    <p class="empty">No published results exist for this election yet. Local governments will appear here once polling units in this election are known.</p>
+  {% endif %}
+</section>
+{% endblock %}

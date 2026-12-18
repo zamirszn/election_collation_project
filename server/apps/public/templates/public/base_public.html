@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{# base.html has no extra-head block yet; the parent will add one. Until then
+   this link is loaded from the body, still after app.css, so public.css wins. #}
+<link rel="stylesheet" href="{% static 'css/public.css' %}">
+<script src="{% static 'js/htmx.min.js' %}" defer></script>
+
+<div class="public">
+  <nav class="public-nav" aria-label="Public sections">
+    <a href="{% url 'public_results' %}"{% if section == 'results' %} aria-current="page"{% endif %}>Results</a>
+    <a href="{% url 'public_incidents' %}"{% if section == 'incidents' %} aria-current="page"{% endif %}>Incidents</a>
+  </nav>
+  {% block public_content %}{% endblock %}
+</div>
+{% endblock %}

@@ -1,5 +1,12 @@
 # Election Collation Platform (Monorepo): PRD
 
+> **Rewrite in progress (2026-12-16).** The application is moving to Django,
+> PostgreSQL and one Docker-hosted server, with no Supabase services and no
+> React. The new code lives in `server/` and `db/`; see
+> `docs/plan-django-rewrite.md` and `server/README.md`. Everything below
+> describes the previous stack and remains the requirements reference until
+> the rewrite reaches parity.
+
 **Version:** 2.0 | **Status:** Draft | **Repo type:** Monorepo (web + mobile + Supabase)
 
 > This document supersedes the original `docs/PRD.md` (v1.0, web only). v1.0 listed native mobile apps as a non-goal; that is now in scope as a WebView shell around the web app. Sections about agent, officer, public and admin behaviour in v1.0 still hold unless changed below.

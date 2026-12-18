@@ -1,0 +1,47 @@
+{% comment %}
+The queue body. This file is both included by queue.html and returned whole by
+the HTMX polling route, so it must not extend base.html or depend on anything
+outside the context _queue_context() provides.
+{% endcomment %}
+<div class="queue-fragment">
+  {% if queue %}
+    <ul class="queue-list" role="list">
+      {% for item in queue %}
+        <li>
+          <a class="queue-row" href="/officer/pu/{{ item.polling_unit_id }}/?e={{ item.election_id }}">
+            <span class="queue-row-main">
+              <span class="queue-election">
+                {{ item.election_name }}
+                {% if item.election_locked %}<span class="chip chip-locked">Locked</span>{% endif %}
+              </span>
+              <span class="queue-pu">
+                {{ item.pu_code }} · {{ item.pu_name }}
+                {% if item.incident_count %}
+                  <span class="incident-marker incident-marker--{{ item.incident_worst }}">
+                    <span aria-hidden="true">⚠</span>
+                    <span class="visually-hidden">{{ item.incident_worst_label }} incident reported:</span>
+                    {{ item.incident_count }}
+                  </span>
+                {% endif %}
+              </span>
+              <span class="queue-place">
+                {{ item.ward_name }} ward · {{ item.lga_name }} LGA · {{ item.state_name }}
+              </span>
+              <span class="queue-updated">Updated {{ item.updated_at|date:"d M Y, H:i" }}</span>
+            </span>
+            <span class="queue-row-side">
+              <span class="status status-{{ item.status }}">{{ item.status_label }}</span>
+              <span class="queue-open" aria-hidden="true">Review →</span>
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-state">Nothing is waiting for you.</p>
+  {% endif %}
+
+  <p class="queue-updated-line small muted" aria-live="polite">
+    Last updated {{ refreshed_at|date:"d M Y, H:i:s" }}
+  </p>
+</div>

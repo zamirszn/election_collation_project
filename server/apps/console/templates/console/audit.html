@@ -1,0 +1,71 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Audit log{% endblock %}
+
+{% block console %}
+<form method="get" class="c-search">
+  <div class="c-grid c-grid--three">
+    <div class="c-field">
+      <label for="audit-table">Table</label>
+      <select class="field-input" id="audit-table" name="table">
+        <option value="">All tables</option>
+        {% for name in tables %}
+          <option value="{{ name }}" {% if table == name %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="c-field">
+      <label for="audit-actor">Who (email or id)</label>
+      <input class="field-input" id="audit-actor" name="actor" type="search" value="{{ actor }}"
+             placeholder="e.g. admin@example.com">
+    </div>
+    <div class="c-field c-field--centred">
+      <button type="submit" class="c-button c-button--secondary">Filter</button>
+      {% if table or actor %}<a class="c-button c-button--secondary" href="{% url 'console_audit' %}">Clear</a>{% endif %}
+    </div>
+  </div>
+</form>
+
+{% if page_obj.object_list %}
+  <div class="c-table-wrap">
+    <table class="c-table c-table--compact">
+      <thead>
+        <tr>
+          <th scope="col">When</th>
+          <th scope="col">Who</th>
+          <th scope="col">Action</th>
+          <th scope="col">Table</th>
+          <th scope="col">Record</th>
+          <th scope="col">What changed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in page_obj.object_list %}
+          <tr>
+            <td class="c-nowrap">{{ entry.created_at|date:"j M Y, H:i" }}</td>
+            <td>{{ entry.actor_label }}</td>
+            <td><span class="c-badge">{{ entry.action|default:"—" }}</span></td>
+            <td>{{ entry.table_name|default:"—" }}</td>
+            <td class="c-mono c-small">{{ entry.record_id|default:"—" }}</td>
+            <td class="c-small">{{ entry.summary }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "console/_pager.html" %}
+{% else %}
+  <div class="c-empty">
+    <p>No audit entries match.</p>
+    {% if table or actor %}
+      <a class="c-button c-button--secondary" href="{% url 'console_audit' %}">Clear the filters</a>
+    {% else %}
+      <p class="c-muted">Changes to results, parties, elections, users and incidents are recorded here.</p>
+    {% endif %}
+  </div>
+{% endif %}
+
+<p class="c-muted c-small">
+  This page is read-only. Entries are written by the database and cannot be edited or deleted from the console.
+</p>
+{% endblock %}

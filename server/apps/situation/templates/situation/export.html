@@ -1,0 +1,64 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}Export results · Admin{% endblock %}
+
+{% block situation %}
+<p class="c-lede">
+  Download an election's results, or a blank workbook in the ward-sheet shape
+  with the polling units and party columns already in place.
+</p>
+
+<section class="c-card">
+  <form class="c-form" method="get" action="{% url 'situation_export' %}">
+    <div class="c-field c-field--short">
+      <label for="election">Election</label>
+      <select class="field-input" id="election" name="election" required>
+        <option value="">Choose an election</option>
+        {% for item in elections %}
+          <option value="{{ item.id }}" {% if item.id == chosen %}selected{% endif %}>
+            {{ item.name }}{% if item.election_date %} — {{ item.election_date|date:"j M Y" }}{% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <label class="c-check-line">
+      <input type="checkbox" name="include_missing" value="1" {% if include_missing %}checked{% endif %}>
+      <span>
+        <strong>Include polling units with no result.</strong>
+        <span class="c-muted c-small c-block">
+          Adds a row for every unit that has not reported, marked as awaiting a
+          result, so the file shows what is still outstanding.
+        </span>
+      </span>
+    </label>
+
+    <div class="c-actions">
+      <button class="c-button" type="submit" name="format" value="xlsx">Download .xlsx</button>
+      <button class="c-button c-button--secondary" type="submit" name="format" value="csv">Download .csv</button>
+    </div>
+  </form>
+
+  {% if chosen %}
+    <hr class="s-rule">
+    <h2>Blank template</h2>
+    <p class="c-muted">
+      One tab per ward, every polling unit already listed, the party columns and
+      live formulas in place. Fill it in and import it back.
+    </p>
+    <div class="c-actions">
+      <a class="c-button c-button--secondary"
+         href="{% url 'situation_template' chosen %}">Download blank .xlsx template</a>
+      <a class="c-button c-button--secondary"
+         href="{% url 'situation_import' %}?election={{ chosen }}">Import a filled-in file</a>
+    </div>
+  {% endif %}
+</section>
+
+{% if not elections %}
+  <p class="c-empty">
+    No elections exist yet. Create one in the
+    <a href="{% url 'console_elections' %}">console</a> first.
+  </p>
+{% endif %}
+{% endblock %}

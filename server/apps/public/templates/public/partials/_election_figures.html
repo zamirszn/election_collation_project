@@ -1,0 +1,38 @@
+{% load public_format %}
+<div class="stats">
+  <div class="stat">
+    <span class="stat-value">{{ election.shown_pus|fmt }} / {{ election.total_pus|fmt }}</span>
+    <span class="stat-label">{% if mode == 'verified' %}Polling units verified{% else %}Polling units reported{% endif %}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{% if election.registered_available %}{{ election.registered_voters|fmt }}{% else %}not available{% endif %}</span>
+    <span class="stat-label">Registered voters</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ election.shown_accredited_voters|fmt }}</span>
+    <span class="stat-label">Accredited voters</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ election.shown_valid_votes|fmt }}</span>
+    <span class="stat-label">Valid votes</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ election.shown_rejected_votes|fmt }}</span>
+    <span class="stat-label">Rejected ballots</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ election.shown_total_votes_cast|fmt }}</span>
+    <span class="stat-label">Total votes cast</span>
+  </div>
+  {% if election.show_turnout %}
+  <div class="stat">
+    <span class="stat-value">{{ election.turnout }}%</span>
+    <span class="stat-label">Turnout</span>
+  </div>
+  {% endif %}
+</div>
+
+<h2 class="section-title">Votes by party</h2>
+{% include "public/partials/_party_totals.html" %}
+
+<p class="updated">Last updated {% now "H:i:s" %}</p>

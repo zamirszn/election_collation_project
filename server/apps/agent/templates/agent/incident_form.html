@@ -1,0 +1,138 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Report an incident — {{ election.name }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/agent.css' %}">
+
+<section class="hero compact">
+  <p class="eyebrow">{{ election.name }}</p>
+  <h1>Report an incident</h1>
+  <p class="lede">
+    {{ pu.pu_code }} · {{ pu.name }}<br>
+    <span class="small muted">{{ pu.ward_name }} ward, {{ pu.lga_name }} LGA, {{ pu.state_name }}</span>
+  </p>
+</section>
+
+<a class="back-link" href="{% url 'agent_home' %}">← Back to my polling unit</a>
+
+{% include "agent/_queue.html" %}
+
+<div class="agent-outcome" data-agent-outcome role="status" aria-live="polite" hidden></div>
+
+{% if election.is_locked %}
+  <div class="notice">
+    <p>
+      <strong>This election is locked, but incident reports are still accepted.</strong>
+      Locking stops the figures changing; it does not stop the record of what
+      happened at the unit.
+    </p>
+  </div>
+{% endif %}
+
+<form class="form card" method="post" action="{% url 'agent_incident_submit' %}"
+      enctype="multipart/form-data" data-agent-form data-kind="incident">
+  {% csrf_token %}
+  <input type="hidden" name="election_id" value="{{ election.id }}">
+  {% comment %}
+  The browser mints this and keeps it with the queued report, so a retry lands
+  on the same row. Without JavaScript the server minted one on insert.
+  {% endcomment %}
+  <input type="hidden" name="client_ref" value="">
+
+  <div class="field">
+    <label for="title">What happened? (required)</label>
+    <input class="field-input" id="title" name="title" type="text" required
+           maxlength="200" autocomplete="off"
+           placeholder="For example: Ballot box snatched at the gate">
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="category">Category (optional)</label>
+      <select class="field-input" id="category" name="category">
+        <option value="">Choose a category</option>
+        {% for value, label in categories %}
+          <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="severity">How serious? (optional)</label>
+      <select class="field-input" id="severity" name="severity">
+        <option value="">Not sure</option>
+        {% for value, label in severities %}
+          <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="description">What you saw (optional)</label>
+    <textarea class="field-input" id="description" name="description" rows="5"
+              placeholder="Say what you saw, where, and who was involved."></textarea>
+  </div>
+
+  <div class="field">
+    <label for="occurred_at">When did it happen? (optional)</label>
+    <input class="field-input" id="occurred_at" name="occurred_at"
+           type="datetime-local">
+  </div>
+
+  <div class="field photo-field">
+    <label for="photos">Photos (optional)</label>
+    <input class="field-input" id="photos" name="photos" type="file"
+           accept="image/*" capture="environment" multiple>
+    <p class="small muted">
+      A photo is stored with the report. The report is filed even if its photos
+      cannot be sent.
+    </p>
+  </div>
+
+  <button class="button full" type="submit" data-submit-button>
+    Send this report
+  </button>
+</form>
+
+<section class="reported">
+  <h2 class="section-title">What you have reported here</h2>
+  {% if incidents %}
+    <ul class="incident-list">
+      {% for incident in incidents %}
+        <li class="card incident-card">
+          <div class="incident-head">
+            <div>
+              <p class="incident-title">{{ incident.title }}</p>
+              <p class="small muted">
+                {{ incident.category_label }}
+                {% if incident.severity_label %}· {{ incident.severity_label }}{% endif %}
+                {% if incident.photo_count %}· {{ incident.photo_count }} photo{{ incident.photo_count|pluralize }}{% endif %}
+              </p>
+            </div>
+            <span class="status-pill status-{{ incident.status }}">{{ incident.status_label }}</span>
+          </div>
+          {% if incident.description %}
+            <p class="incident-description">{{ incident.description }}</p>
+          {% endif %}
+          <p class="small muted">Happened {{ incident.occurred_at|date:"j F Y, H:i" }}</p>
+          {% if incident.status == "dismissed" and incident.review_note %}
+            <p class="review-note">
+              An officer looked at this and dismissed it: {{ incident.review_note }}
+            </p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Nothing yet in this election.</p>
+  {% endif %}
+</section>
+
+<div class="actions spaced">
+  <a class="button secondary" href="{% url 'agent_result_form' election.id %}">
+    {% if election.is_locked %}View the results{% else %}Enter results instead{% endif %}
+  </a>
+</div>
+
+<script src="{% static 'js/agent-queue.js' %}" defer></script>
+{% endblock %}

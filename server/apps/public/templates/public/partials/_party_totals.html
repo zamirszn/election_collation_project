@@ -1,0 +1,37 @@
+{% load public_format %}
+{% if parties %}
+<div class="table-scroll">
+  <table class="public-table party-table">
+    <caption class="visually-hidden">Votes by party</caption>
+    <thead>
+      <tr>
+        <th scope="col">Party</th>
+        <th scope="col" class="num">Votes</th>
+        <th scope="col" class="num">Share</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for party in parties %}
+      <tr>
+        <td>
+          <span class="party-dot" style="background: {{ party.color|default:'#64748b' }}"></span>
+          <strong>{{ party.acronym }}</strong>
+          <span class="muted small">{{ party.name }}</span>
+        </td>
+        <td class="num">{{ party.shown_votes|fmt }}</td>
+        <td class="num">{{ party.share }}%</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row">Total party votes</th>
+        <td class="num">{{ party_total|fmt }}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% else %}
+<p class="empty">No party votes have been published here yet.</p>
+{% endif %}

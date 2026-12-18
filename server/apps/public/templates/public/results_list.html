@@ -1,0 +1,46 @@
+{% extends "public/base_public.html" %}
+{% load public_format %}
+
+{% block title %}Election results{% endblock %}
+
+{% block public_content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Public results</p>
+    <h1>Election results</h1>
+    <p class="lede">Choose an election to see its results by local government, ward and polling unit.</p>
+  </div>
+</div>
+
+{% if elections %}
+<div class="table-scroll">
+  <table class="public-table">
+    <caption class="visually-hidden">Elections with published results</caption>
+    <thead>
+      <tr>
+        <th scope="col">Election</th>
+        <th scope="col">Type</th>
+        <th scope="col">Date</th>
+        <th scope="col" class="num">Polling units reported</th>
+        <th scope="col" class="num">Total votes</th>
+        <th scope="col"><span class="visually-hidden">Open</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for election in elections %}
+      <tr>
+        <td><a href="{% url 'public_election' election.election_id %}"><strong>{{ election.name }}</strong></a></td>
+        <td>{{ election.election_type|title_case|default:"Election" }}</td>
+        <td>{{ election.election_date|fmt_date }}</td>
+        <td class="num">{{ election.reported_pus|fmt }} / {{ election.total_pus|fmt }}</td>
+        <td class="num">{{ election.votes|fmt }}</td>
+        <td class="num"><a href="{% url 'public_election' election.election_id %}">Open &rsaquo;</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No elections are available yet. Elections will appear here once they are set up.</p>
+{% endif %}
+{% endblock %}

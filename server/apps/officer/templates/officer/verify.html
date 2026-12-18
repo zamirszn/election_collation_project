@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ result.pu_code }} · Verification{% endblock %}
+
+{% block content %}
+{# base.html has no extra head block, so the page assets load here. #}
+<link rel="stylesheet" href="{% static 'css/officer.css' %}">
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'officer_home' %}?e={{ result.election_id }}">Verification queue</a>
+  <span aria-hidden="true">/</span>
+  <span>{{ result.election_name }}</span>
+  <span aria-hidden="true">/</span>
+  <span>{{ result.state_name }}</span>
+  <span aria-hidden="true">/</span>
+  <span>{{ result.lga_name }}</span>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">{{ result.ward_name }}</span>
+</nav>
+
+<header class="verify-head">
+  <div>
+    <p class="eyebrow">{{ result.election_name }}</p>
+    <h1 class="verify-pu-name">{{ result.pu_name }}</h1>
+    <p class="lede verify-identity">
+      {{ result.pu_code }} · {{ result.ward_name }} ward · {{ result.lga_name }} LGA ·
+      {{ result.state_name }} State
+    </p>
+  </div>
+  <span class="status status-{{ result.status }}">{{ result.status_label }}</span>
+</header>
+
+{% if result.status == "flagged" %}
+  <div class="flag-note" role="status">
+    <strong>{{ result.flag_label }}.</strong>
+    {% if result.flag_reason %}
+      {{ result.flag_reason }}
+    {% else %}
+      No reason was recorded.
+    {% endif %}
+  </div>
+{% elif result.status == "verified" %}
+  <p class="verified-note small">This result has been verified. Reviewing it again will be
+    recorded against the figures currently shown.</p>
+{% endif %}
+
+{% if is_locked %}
+  <p class="notice warn" role="status">
+    This election is locked. A review attempted now will be refused.
+  </p>
+{% endif %}
+
+<div class="verify-grid">
+  <section class="card" aria-labelledby="figures-heading">
+    <h2 id="figures-heading">Entered figures</h2>
+    <dl class="figures-grid">
+      <div>
+        <dt>Registered voters</dt>
+        <dd>{{ result.registered_voters|default_if_none:"Not published" }}</dd>
+      </div>
+      <div>
+        <dt>Accredited voters</dt>
+        <dd>{{ result.accredited_voters }}</dd>
+      </div>
+      <div>
+        <dt>Valid votes</dt>
+        <dd>{{ result.valid_votes }}</dd>
+      </div>
+      <div>
+        <dt>Rejected votes</dt>
+        <dd>{{ result.rejected_votes }}</dd>
+      </div>
+      <div>
+        <dt>Total votes cast</dt>
+        <dd>{{ result.total_votes_cast }}</dd>
+      </div>
+    </dl>
+
+    <h3 class="party-heading">Votes per party</h3>
+    <table class="party-table">
+      <thead>
+        <tr>
+          <th scope="col">Party</th>
+          <th scope="col">Votes</th>
+          <th scope="col">Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for party in parties %}
+          <tr>
+            <td>
+              <span class="party-dot" style="background: {{ party.color|default:'#3c5148' }}" aria-hidden="true"></span>
+              {{ party.acronym }}
+            </td>
+            <td class="number">{{ party.votes }}</td>
+            <td class="number">{% if party.share %}{{ party.share }}%{% else %}—{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="3" class="muted">No party votes are recorded for this result.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h3 class="checks-heading">Checks</h3>
+    <ul class="checks">
+      {% for check in checks %}
+        <li class="check check-{{ check.tone }}">
+          <span class="check-mark" aria-hidden="true">
+            {% if check.tone == "ok" %}✓{% elif check.tone == "bad" %}✗{% elif check.tone == "warn" %}⚠{% else %}•{% endif %}
+          </span>
+          <span>{{ check.text }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <p class="small muted result-updated">
+      Last updated {{ result.updated_at|date:"d M Y, H:i:s" }}
+    </p>
+  </section>
+
+  <section class="card" aria-labelledby="photos-heading">
+    <h2 id="photos-heading">Result sheet (EC8A)</h2>
+    {% if images %}
+      <div class="photo-list">
+        {% for image in images %}
+          <figure class="photo">
+            <button type="button"
+                    class="photo-open"
+                    data-zoom-src="/files/result-sheets/{{ image.storage_path }}"
+                    data-zoom-alt="Result sheet photo {{ forloop.counter }}">
+              <img src="/files/result-sheets/{{ image.storage_path }}"
+                   alt="Result sheet photo {{ forloop.counter }}"
+                   loading="lazy">
+            </button>
+            <figcaption class="small muted">
+              Tap the photo to enlarge it.
+              Uploaded {{ image.uploaded_at|date:"d M Y, H:i" }}.
+            </figcaption>
+          </figure>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No photo of the result sheet was uploaded for this result.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card incidents-card" aria-labelledby="incidents-heading">
+  <h2 id="incidents-heading">Incidents at this polling unit</h2>
+  {% if incidents %}
+    <p class="small muted">
+      {{ incidents|length }} report{{ incidents|length|pluralize }} for this election.
+      Confirming a report publishes it on the public incidents page; dismissing one needs a reason.
+    </p>
+    <ul class="incident-list" role="list">
+      {% for incident in incidents %}
+        <li class="incident">
+          <div class="incident-head">
+            <div>
+              <p class="incident-title">
+                {{ incident.category_label }}
+                {% if incident.severity_label %}
+                  <span class="severity severity--{{ incident.severity|default:'serious' }}">{{ incident.severity_label }}</span>
+                {% endif %}
+              </p>
+              <p class="small muted">
+                {{ incident.title }} · happened {{ incident.occurred_at|date:"d M Y, H:i" }}
+                · reported {{ incident.created_at|date:"d M Y, H:i" }}
+              </p>
+            </div>
+            <span class="status status-incident-{{ incident.status }}">{{ incident.status_label }}</span>
+          </div>
+          {% if incident.description %}
+            <p class="incident-description">{{ incident.description }}</p>
+          {% endif %}
+          {% if incident.images %}
+            <div class="incident-photos">
+              {% for url in incident.images %}
+                <button type="button"
+                        class="photo-open"
+                        data-zoom-src="{{ url }}"
+                        data-zoom-alt="Incident photograph {{ forloop.counter }}">
+                  <img src="{{ url }}" alt="Incident photograph {{ forloop.counter }}" loading="lazy">
+                </button>
+              {% endfor %}
+            </div>
+          {% endif %}
+          {% if incident.status == "reported" %}
+            <div class="incident-actions">
+              <form method="post" action="{% url 'officer_incident_review' %}">
+                {% csrf_token %}
+                <input type="hidden" name="incident_id" value="{{ incident.id }}">
+                <input type="hidden" name="action" value="confirm">
+                <input type="hidden" name="seen_at" value="{{ incident.updated_at|date:'c' }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="button button-verify">Confirm this happened</button>
+              </form>
+              <form method="post" action="{% url 'officer_incident_review' %}" class="incident-dismiss">
+                {% csrf_token %}
+                <input type="hidden" name="incident_id" value="{{ incident.id }}">
+                <input type="hidden" name="action" value="dismiss">
+                <input type="hidden" name="seen_at" value="{{ incident.updated_at|date:'c' }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label for="dismiss-note-{{ incident.id }}">Why is this report being dismissed? (required)</label>
+                <textarea id="dismiss-note-{{ incident.id }}" name="note" rows="2" class="field-input"
+                          placeholder="This is what the person who filed it will see."></textarea>
+                <button type="submit" class="button button-danger">Dismiss this report</button>
+              </form>
+            </div>
+          {% else %}
+            <p class="small muted">
+              {{ incident.status_label }}
+              {% if incident.reviewed_at %} on {{ incident.reviewed_at|date:"d M Y, H:i" }}{% endif %}
+              {% if incident.review_note %} — {{ incident.review_note }}{% endif %}
+            </p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-state">Nothing has been reported at this polling unit for this election.</p>
+  {% endif %}
+</section>
+
+<section class="card review-card" aria-labelledby="review-heading">
+  <h2 id="review-heading">Review this result</h2>
+
+  <form method="post" action="{% url 'officer_review' %}" class="review-form" data-review-form>
+    {% csrf_token %}
+    <input type="hidden" name="result_id" value="{{ result.id }}">
+    {# The updated_at the officer is looking at. review_result refuses the write
+       if the row has changed since; that is what makes a silent stale review
+       impossible. #}
+    <input type="hidden" name="seen_at" value="{{ result.updated_at|date:'c' }}">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+    <div class="field">
+      <label for="review-reason">Reason or note</label>
+      <textarea id="review-reason"
+                name="reason"
+                rows="3"
+                class="field-input"
+                placeholder="A correction or a flag needs a reason. A note when verifying is optional."></textarea>
+      <p class="field-hint small muted">
+        Request correction and Flag need at least three characters. Verify may
+        take an optional note.
+      </p>
+    </div>
+
+    <div class="review-actions">
+      <button type="submit" name="action" value="verify" class="button button-verify">
+        Verify
+      </button>
+      <button type="submit" name="action" value="correction" class="button button-secondary">
+        Request correction
+      </button>
+      <button type="submit" name="action" value="flag" class="button button-danger">
+        Flag issue
+      </button>
+    </div>
+
+    <p class="review-help small muted">
+      Verify only after comparing every figure with the photo. If the figures
+      change while this page is open, the review is refused and you will be
+      asked to reload.
+    </p>
+  </form>
+</section>
+
+{# Full-screen viewer. Every control is visible; nothing depends on hover. #}
+<div class="zoom-overlay"
+     data-zoom-overlay
+     hidden
+     role="dialog"
+     aria-modal="true"
+     aria-label="Result sheet photo">
+  <div class="zoom-bar">
+    <button type="button" class="zoom-btn" data-zoom-out aria-label="Zoom out">−</button>
+    <span class="zoom-level" data-zoom-level>100%</span>
+    <button type="button" class="zoom-btn" data-zoom-in aria-label="Zoom in">+</button>
+    <button type="button" class="zoom-btn" data-zoom-reset>Reset</button>
+    <button type="button" class="zoom-btn zoom-close" data-zoom-close>Close</button>
+  </div>
+  <div class="zoom-stage" data-zoom-stage>
+    <img class="zoom-image" data-zoom-image alt="">
+  </div>
+</div>
+
+<script src="{% static 'js/officer-zoom.js' %}"></script>
+{% endblock %}

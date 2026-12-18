@@ -5,6 +5,16 @@ dist
 .env.*
 !.env.example
 
+# Python / Django
+__pycache__/
+*.py[cod]
+.venv/
+server/.venv/
+.pytest_cache/
+server/staticfiles/
+server/media/
+*.sqlite3
+
 # OS
 .DS_Store
 

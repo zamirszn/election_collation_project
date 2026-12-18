@@ -1,0 +1,61 @@
+{% comment %}
+The figures block shared by the election, state and LGA pages. Expects
+``summary`` and ``sentences`` from apps.situation.views; both are display-ready.
+{% endcomment %}
+<section class="s-summary" aria-label="Figures">
+  <div class="s-progress">
+    <div class="s-progress-head">
+      <span><strong>{{ summary.reported_pus }}</strong> of {{ summary.total_pus }} polling units reported</span>
+      <span class="c-muted">{{ summary.verified_pus }} verified</span>
+    </div>
+    <div class="s-progress-track" role="img"
+         aria-label="{{ summary.reported_pus }} of {{ summary.total_pus }} polling units reported">
+      <span class="s-progress-fill" style="width: {{ summary.progress_pct }}%"></span>
+    </div>
+  </div>
+
+  <dl class="s-stats">
+    <div class="s-stat">
+      <dt>Registered voters</dt>
+      <dd>{{ summary.registered_display }}</dd>
+    </div>
+    <div class="s-stat">
+      <dt>Accredited voters</dt>
+      <dd>{{ summary.accredited_display }}</dd>
+      <dt class="s-sub-label">Turnout</dt>
+      <dd class="s-sub">{{ summary.turnout_display }}</dd>
+    </div>
+    <div class="s-stat">
+      <dt>Valid votes</dt>
+      <dd>{{ summary.valid_display }}</dd>
+    </div>
+    <div class="s-stat">
+      <dt>Rejected ballots</dt>
+      <dd>{{ summary.rejected_display }}</dd>
+    </div>
+    <div class="s-stat">
+      <dt>Total votes cast</dt>
+      <dd>{{ summary.cast_display }}</dd>
+    </div>
+    <div class="s-stat{% if summary.over_voting_pus %} s-stat--alert{% endif %}">
+      <dt>Units over-voting</dt>
+      <dd>{{ summary.over_voting_pus_display }}</dd>
+      <dd class="s-sub">{{ summary.over_voting_votes_display }} excess votes</dd>
+    </div>
+    <div class="s-stat{% if summary.over_accredited_pus %} s-stat--alert{% endif %}">
+      <dt>Units over the register</dt>
+      <dd>{{ summary.over_accredited_pus_display }}</dd>
+    </div>
+    <div class="s-stat{% if summary.flagged_pus %} s-stat--alert{% endif %}">
+      <dt>Flagged, excluded</dt>
+      <dd>{{ summary.flagged_pus_display }}</dd>
+      <dd class="s-sub">{{ summary.flagged_votes_display }} votes</dd>
+    </div>
+  </dl>
+
+  <ul class="s-integrity">
+    <li class="{% if summary.over_voting_pus %}s-alert{% endif %}">{{ sentences.over_voting }}</li>
+    <li class="{% if summary.over_accredited_pus %}s-alert{% endif %}">{{ sentences.over_accredited }}</li>
+    <li class="{% if summary.flagged_pus %}s-alert{% endif %}">{{ sentences.flagged }}</li>
+  </ul>
+</section>

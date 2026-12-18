@@ -1,0 +1,90 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}Situation room · Admin{% endblock %}
+
+{% block situation %}
+<p class="c-lede">
+  Every election, with every figure the field has sent in — verified, awaiting
+  verification, and flagged. Flagged results are shown and marked, and are never
+  counted in a total.
+</p>
+
+{% if cards %}
+  <div class="s-election-list">
+    {% for card in cards %}
+      <article class="c-card s-election-card">
+        <header class="s-election-head">
+          <div>
+            <h2><a href="{{ card.url }}">{{ card.figures.name }}</a></h2>
+            <p class="c-muted c-small">
+              {{ card.type_label }}
+              {% if card.figures.election_date %} · {{ card.figures.election_date|date:"j M Y" }}{% endif %}
+              {% if card.figures.is_locked %}<span class="c-badge c-badge--locked">Locked</span>{% endif %}
+              {% if not card.figures.total_pus %}<span class="c-badge c-badge--todo">No polling units in scope</span>{% endif %}
+            </p>
+          </div>
+          <div class="s-election-progress">
+            <strong>{{ card.summary.progress_pct|floatformat:0 }}%</strong>
+            <span class="c-muted c-small">reported</span>
+          </div>
+        </header>
+
+        <div class="s-progress-track">
+          <span class="s-progress-fill" style="width: {{ card.summary.progress_pct }}%"></span>
+        </div>
+        <p class="c-muted c-small">
+          {{ card.summary.reported_display }} polling units reported ·
+          {{ card.summary.verified_display }} verified ·
+          {{ card.summary.registered_display }} registered voters
+        </p>
+
+        {% if card.party_rows %}
+          <ol class="s-party-list s-party-list--compact">
+            {% for row in card.party_rows %}
+              <li class="s-party">
+                <div class="s-party-head">
+                  <span class="s-party-name">
+                    <span class="s-dot" style="background: {{ row.color }}" aria-hidden="true"></span>
+                    <strong>{{ row.acronym }}</strong>
+                  </span>
+                  <span class="s-party-figures">
+                    <strong>{{ row.votes_display }}</strong>
+                    <span class="c-muted c-small">{{ row.share_display }}</span>
+                  </span>
+                </div>
+                <div class="s-party-track">
+                  <span class="s-party-fill" style="width: {{ row.bar_pct }}%; background: {{ row.color }}"></span>
+                </div>
+              </li>
+            {% endfor %}
+          </ol>
+          {% if card.more_parties %}
+            <p class="c-muted c-small">
+              and {{ card.more_parties }} more
+              {% if card.more_parties == 1 %}party{% else %}parties{% endif %}
+            </p>
+          {% endif %}
+        {% endif %}
+
+        <ul class="s-integrity s-integrity--compact">
+          <li class="{% if card.summary.over_voting_pus %}s-alert{% endif %}">{{ card.sentences.over_voting }}</li>
+          <li class="{% if card.summary.flagged_pus %}s-alert{% endif %}">{{ card.sentences.flagged }}</li>
+        </ul>
+
+        <div class="c-actions">
+          <a class="c-button c-button--small" href="{{ card.url }}">Open situation room</a>
+          <a class="c-button c-button--secondary c-button--small"
+             href="{% url 'situation_import' %}?election={{ card.figures.election_id }}">Import results</a>
+          <a class="c-button c-button--secondary c-button--small"
+             href="{% url 'situation_template' card.figures.election_id %}">Blank template</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="c-empty">
+    No elections exist yet. Create one in the <a href="{% url 'console_elections' %}">console</a>,
+    then come back here to watch results arrive.
+  </p>
+{% endif %}
+{% endblock %}

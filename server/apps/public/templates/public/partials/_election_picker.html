@@ -1,0 +1,14 @@
+{% if elections|length > 1 %}
+<form class="election-picker" method="get" action="">
+  <label for="election-choice">Election</label>
+  <span class="picker-row">
+    <select id="election-choice" name="e" onchange="this.form.submit()">
+      {% for option in elections %}
+      <option value="{{ option.id }}"{% if option.id == eid %} selected{% endif %}>{{ option.name }}</option>
+      {% endfor %}
+    </select>
+    {% if mode == 'reported' %}<input type="hidden" name="m" value="reported">{% endif %}
+    <button type="submit" class="public-button">Show</button>
+  </span>
+</form>
+{% endif %}

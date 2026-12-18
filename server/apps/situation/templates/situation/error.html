@@ -1,0 +1,12 @@
+{% extends "situation/_base.html" %}
+
+{% block title %}Situation room · Admin{% endblock %}
+
+{% block situation %}
+<div class="c-empty">
+  <p>{{ message|default:"That page could not be loaded." }}</p>
+  {% if back_url %}
+    <a class="c-button c-button--secondary" href="{{ back_url }}">{{ back_label|default:"Go back" }}</a>
+  {% endif %}
+</div>
+{% endblock %}

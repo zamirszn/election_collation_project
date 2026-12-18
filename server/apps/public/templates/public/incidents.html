@@ -1,0 +1,49 @@
+{% extends "public/base_public.html" %}
+{% load public_format %}
+
+{% block title %}Confirmed incidents{% endblock %}
+
+{% block public_content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Public monitoring</p>
+    <h1>Confirmed incidents</h1>
+    <p class="lede">Incidents at polling units that election officials have reviewed and confirmed. Unreviewed reports remain private to authorised staff.</p>
+  </div>
+  <div class="head-actions">
+    {% include "public/partials/_election_picker.html" %}
+  </div>
+</div>
+
+{% if election %}
+<p class="muted">{{ election.name }}{% if election.election_date %} · {{ election.election_date|fmt_date }}{% endif %}</p>
+{% endif %}
+
+{% if incidents %}
+<div class="incident-list">
+  {% for incident in incidents %}
+  <article class="incident-card">
+    <div class="incident-head">
+      <div>
+        <h2>{{ incident.category|category_label|default:"Incident" }}</h2>
+        <p class="muted small">
+          {{ incident.pu_name }} · {{ incident.ward_name }} · {{ incident.lga_name }}, {{ incident.state_name }}
+        </p>
+      </div>
+      <div class="chips">
+        <span class="severity severity-{{ incident.severity|default:'serious' }}">{{ incident.severity|severity_label|default:"Serious" }}</span>
+        <span class="status-chip">Confirmed</span>
+      </div>
+    </div>
+    <p class="incident-description">{{ incident.description|default:"No description was provided." }}</p>
+    <p class="muted small">
+      {% if incident.occurred_at %}Reported {{ incident.occurred_at|fmt_datetime }}{% else %}Time not recorded{% endif %}
+    </p>
+    <p><a href="{% url 'public_pu' incident.polling_unit_id %}?e={{ eid }}">See this polling unit's results</a></p>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">No confirmed incidents have been published for this election yet. Confirmed reports will appear here.</p>
+{% endif %}
+{% endblock %}
