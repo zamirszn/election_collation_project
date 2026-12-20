@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static public_format %}
 
 {% block title %}Election Collation{% endblock %}
 
@@ -21,6 +21,11 @@
     <a class="button" href="{% url 'public_results' %}">View live results</a>
     <a class="button button--secondary" href="{% url 'login' %}">Staff sign in</a>
   </div>
+  <ul class="hero-points">
+    <li>Photo-backed results</li>
+    <li>Verification workflow</li>
+    <li>Public drill-down</li>
+  </ul>
 </section>
 
 <section class="notice" aria-label="Important">
@@ -36,18 +41,198 @@
   {% include "partials/_track_count.html" %}
 </section>
 
-<section class="steps" id="how-it-works">
-  <h2>How it works</h2>
+<section class="home-section" id="next-election" aria-labelledby="next-election-heading">
+  <p class="eyebrow">Election calendar</p>
+  <h2 id="next-election-heading">The next general election</h2>
+  <div class="next-grid">
+    {% for election in home_facts.next_elections %}
+      <article class="next-card">
+        <div class="next-card-head">
+          <div>
+            <h3>{{ election.label }}</h3>
+            <p class="next-card-date">{{ election.long }}</p>
+          </div>
+          <span class="next-badge">{{ election.date|slice:":4" }}</span>
+        </div>
+        <p class="next-when{% if election.days < 0 %} next-when--past{% endif %}">{{ election.relative }}</p>
+      </article>
+    {% endfor %}
+  </div>
+  <p class="next-note">
+    Dates can change. Confirm the official calendar on
+    <a href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">inecnigeria.org</a>.
+  </p>
+</section>
+
+<section class="home-section" id="elections" aria-labelledby="elections-heading">
+  <p class="eyebrow">Nigerian elections explained</p>
+  <h2 id="elections-heading">How elections work in Nigeria</h2>
+  <p class="home-intro">
+    INEC, the Independent National Electoral Commission, runs every federal and
+    state election. Here is the scale of the exercise, what is on the ballot,
+    how a winner is decided, and how a count travels from a classroom or a
+    market square to Abuja.
+  </p>
+
+  <h3 class="home-subhead">The scale of the exercise</h3>
+  <ul class="facts-grid">
+    {% for item in home_facts.national_numbers %}
+      <li class="fact-card">
+        <p class="fact-value">{{ item.value }}</p>
+        <p class="fact-label">{{ item.label }}</p>
+        <p class="fact-note">{{ item.note }}</p>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <h3 class="home-subhead">What Nigerians vote for</h3>
+  <p class="home-copy">
+    Voters must be 18 or older, registered, and present a Permanent Voter Card
+    (PVC) at the polling unit where they are registered. The offices below are
+    decided as the Constitution of 1999 (as amended) and the Electoral Act set out.
+  </p>
+  <div class="table-scroll">
+    <table class="public-table home-table">
+      <caption class="visually-hidden">Offices, number of seats, how each is decided, and the term</caption>
+      <thead>
+        <tr>
+          <th scope="col">Office</th>
+          <th scope="col">Seats or contests</th>
+          <th scope="col">How the winner is decided</th>
+          <th scope="col">Term</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for office in home_facts.offices %}
+          <tr>
+            <th scope="row">{{ office.office }}</th>
+            <td>{{ office.contest }}</td>
+            <td>{{ office.decided }}</td>
+            <td>{{ office.term }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="home-copy">
+    The eight states with off-cycle governorship elections are
+    {{ home_facts.off_cycle_states }}. If no presidential or governorship
+    candidate meets the spread requirement, a run-off is held between the
+    leading candidate and the best-placed rival who meets it. INEC publishes
+    the run-off rules and timing.
+  </p>
+
+  <h3 class="home-subhead">From the polling unit to the national result</h3>
+  <p class="home-copy">
+    Votes are counted at the polling unit, in front of party agents and
+    observers. Each level then adds up the sheets below it. A figure announced
+    at a higher level should always match the sheets beneath it, which is why
+    the signed EC8A matters.
+  </p>
+  <ol class="chain-list">
+    {% for step in home_facts.collation_chain %}
+      <li class="chain-card">
+        <span class="chain-step" aria-hidden="true">{{ forloop.counter }}</span>
+        <p class="chain-level">{{ step.level }}</p>
+        <h4 class="chain-form">Form {{ step.form }}</h4>
+        <p class="chain-who">{{ step.who }}</p>
+        <p class="chain-what">{{ step.what }}</p>
+      </li>
+    {% endfor %}
+  </ol>
+
+  <h3 class="home-subhead">The tools INEC uses on election day</h3>
+  <div class="tech-panel">
+    <dl>
+      {% for tool in home_facts.technology %}
+        <div class="tech-item">
+          <dt>{{ tool.name }}</dt>
+          <dd>{{ tool.detail }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+  </div>
+
+  <h3 class="home-subhead">The 2027 election calendar</h3>
+  <ol class="calendar-list">
+    {% for item in home_facts.timeline %}
+      <li class="calendar-item calendar-item--{{ item.status|lower }}">
+        <p class="calendar-meta">
+          <time datetime="{{ item.date }}">{{ item.date|fmt_date }}</time>
+          <span class="calendar-status calendar-status--{{ item.status|lower }}">{{ item.status }}</span>
+        </p>
+        <h4 class="calendar-title">{{ item.title }}</h4>
+        <p class="calendar-detail">{{ item.detail }}</p>
+      </li>
+    {% endfor %}
+  </ol>
+
+  <h3 class="home-subhead">For reference: the 2023 presidential election</h3>
+  <p class="home-copy">
+    INEC declared this result on 1 March 2023. The register then held
+    {{ home_facts.results_2023.registered|fmt }} voters, and turnout was about
+    27%. These are the four candidates with the most votes.
+  </p>
+  <div class="table-scroll">
+    <table class="public-table home-ref-table">
+      <caption class="visually-hidden">Votes and share of valid votes for the four leading candidates in the 2023 presidential election</caption>
+      <thead>
+        <tr>
+          <th scope="col">Candidate</th>
+          <th scope="col">Party</th>
+          <th scope="col" class="num">Votes</th>
+          <th scope="col" class="num">Share of valid votes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in home_facts.results_2023.rows %}
+          <tr>
+            <th scope="row">{{ row.candidate }}</th>
+            <td>{{ row.party }}</td>
+            <td class="num">{{ row.votes|fmt }}</td>
+            <td class="num">{{ row.share }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="home-sources">
+    Last reviewed: {{ home_facts.last_reviewed }}. Sources: INEC statements and
+    published statistics, the Constitution of the Federal Republic of Nigeria
+    1999 (as amended), and the Electoral Act 2026. Always confirm dates and
+    rules on
+    <a href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">inecnigeria.org</a>.
+  </p>
+</section>
+
+<section class="steps" id="how-it-works" aria-labelledby="how-heading">
+  <p class="eyebrow">How this tracker works</p>
+  <h2 id="how-heading">How it works</h2>
   <ol>
     <li><strong>Record.</strong> An agent enters the polling unit figures and photographs the signed EC8A result sheet. A weak connection does not lose the form.</li>
     <li><strong>Check the arithmetic.</strong> The tracker checks votes, valid votes and rejected votes against each other, and surfaces unusual figures for review rather than discarding them.</li>
     <li><strong>Verify against the photo.</strong> A ward or LGA officer compares the figures with the signed sheet, then verifies, requests a correction or flags the entry.</li>
     <li><strong>Roll up.</strong> Reported and verified figures aggregate through ward, LGA, state and national levels, and anyone can drill down to the polling unit.</li>
   </ol>
+  <div class="home-notes">
+    <div class="home-note-card">
+      <h3>Audit trail</h3>
+      <p>Every change to a result, party vote, image, election or account is logged with who made it and what changed.</p>
+    </div>
+    <div class="home-note-card">
+      <h3>Election lock</h3>
+      <p>An admin can freeze an election so that no figure can be edited while the count is being finalised.</p>
+    </div>
+    <div class="home-note-card">
+      <h3>No self sign-up</h3>
+      <p>Agents and officers are created by an admin. Nobody can register themselves to enter results.</p>
+    </div>
+  </div>
 </section>
 
-<section class="faq" id="faq">
-  <h2>Questions people ask first</h2>
+<section class="faq" id="faq" aria-labelledby="faq-heading">
+  <p class="eyebrow">FAQ</p>
+  <h2 id="faq-heading">Questions people ask first</h2>
   <details>
     <summary>What is the difference between “reported” and “verified”?</summary>
     <p>A result is <strong>reported</strong> once an agent submits it. It becomes <strong>verified</strong> after a ward or LGA officer compares the figures with the photo of the signed sheet.</p>
@@ -72,5 +257,33 @@
     <summary>How do I become an agent or officer?</summary>
     <p>Accounts are created by an administrator. There is no public sign-up.</p>
   </details>
+  <details>
+    <summary>Does it work with a poor network?</summary>
+    <p>Yes, within limits. The form is saved on the phone as you type, and a submission waits in a queue and retries when the connection returns. A submission the server rejects, for example because the election is locked, stops and shows the reason.</p>
+  </details>
+  <details>
+    <summary>When are the next elections?</summary>
+    <p>INEC fixed the presidential and National Assembly elections for Saturday 16 January 2027 and the governorship and State Houses of Assembly elections for Saturday 6 February 2027. Dates can change, so <a href="https://www.inecnigeria.org" target="_blank" rel="noreferrer">check INEC</a>.</p>
+  </details>
+  <details>
+    <summary>Where do I check my voter registration and polling unit?</summary>
+    <p>On INEC’s own portals: the <a href="https://cvr.inecnigeria.org" target="_blank" rel="noreferrer">voter registration portal</a> and the <a href="https://www.inecnigeria.org/polling-units/" target="_blank" rel="noreferrer">polling unit locator</a>.</p>
+  </details>
+  <p class="faq-more">
+    Still unsure? <a href="{% url 'login' %}">Sign in</a> if you already have an
+    account, or ask the organisation that gave you access.
+  </p>
+</section>
+
+<section class="cta-band" aria-labelledby="cta-heading">
+  <p class="eyebrow">Live election data</p>
+  <h2 id="cta-heading">See what has been counted so far.</h2>
+  <p>
+    Open national totals, then drill down to a state, LGA, ward and polling unit.
+  </p>
+  <div class="actions">
+    <a class="button" href="{% url 'public_results' %}">View live results</a>
+    <a class="button button--secondary" href="{% url 'login' %}">Staff sign in</a>
+  </div>
 </section>
 {% endblock %}

@@ -70,3 +70,6 @@ jobs:
       - name: Tests
         working-directory: server
         run: python -m pytest apps -q
+
+      - name: Agent queue JS tests
+        run: node --test server/apps/agent/static/js/agent-queue.test.mjs

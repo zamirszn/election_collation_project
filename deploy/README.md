@@ -15,8 +15,13 @@ volumes: pgdata (database), media (uploads), static (collectstatic output)
 `web` waits for `db` to pass its health check, then the entrypoint runs
 `migrate --noinput`, `apply_sql --required` (the hand-written SQL in `db/`:
 roles, functions, views, triggers and RLS policies, mounted read-only at
-`/srv/db`), `collectstatic --noinput` and finally gunicorn. On each start those
-steps are no-ops if nothing is pending, so a restart is always safe.
+`/srv/db`), `seed_parties` (creates or updates the 22 INEC parties),
+`collectstatic --noinput` and finally gunicorn. On each start those steps are
+no-ops if nothing is pending, so a restart is always safe. In particular a
+fresh production database gets the party register automatically without
+loading `db/seed.sql` (which is dev-only demo data), and re-running
+`seed_parties` updates names and colors in place, preserves existing logos
+and never deletes parties an admin added.
 
 The image copies the app to `/srv/app`; `settings.py`'s `MEDIA_ROOT`
 (`/srv/app/media`) and `STATIC_ROOT` (`/srv/app/staticfiles`) are symlinks to
@@ -53,7 +58,7 @@ docker compose config >/dev/null
 
 docker compose up -d --build
 docker compose ps
-docker compose logs -f web      # watch migrate, collectstatic, gunicorn start
+docker compose logs -f web      # watch migrate, seed_parties, collectstatic, gunicorn start
 ```
 
 Create the first superuser (inside the running web container, which is where
@@ -260,9 +265,6 @@ Do not set `DJANGO_HTTPS=1` before TLS works: the app then sends secure
 cookies and redirects to HTTPS, so sign-in and CSRF posts fail in a way that
 looks like a broken login. Do not add certbot to the Compose stack now; there
 is no domain for it to validate yet.
-
-The Flutter shell has its API URL compiled in, so it needs a rebuild when the
-domain arrives too.
 
 ## Single point of failure
 

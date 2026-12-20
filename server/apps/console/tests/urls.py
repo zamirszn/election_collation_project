@@ -6,5 +6,7 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/results/", include("apps.situation.urls")),
     path("admin/", include("apps.console.urls")),
+    # The console shell links to the officer verification queue by name.
+    path("", include("apps.officer.urls")),
     path("", include("apps.core.urls")),
 ]

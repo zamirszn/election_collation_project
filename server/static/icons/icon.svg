@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Election Collation">
+  <title>Election Collation</title>
+  <rect width="512" height="512" rx="112" fill="#0f6b43"/>
+  <rect x="51" y="404" width="410" height="56" rx="28" fill="#0a4d30"/>
+  <rect x="128" y="67" width="256" height="379" rx="28" fill="#ffffff"/>
+  <rect x="174" y="134" width="164" height="19" rx="9.5" fill="#cfe2d6"/>
+  <rect x="174" y="190" width="164" height="19" rx="9.5" fill="#cfe2d6"/>
+  <rect x="174" y="247" width="164" height="19" rx="9.5" fill="#cfe2d6"/>
+  <rect x="228" y="279" width="56" height="15" rx="7.5" fill="#f2c94c"/>
+  <polyline points="192,335 238,381 330,294" fill="none" stroke="#0f6b43" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

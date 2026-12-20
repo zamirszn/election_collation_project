@@ -1,11 +1,13 @@
 #!/bin/sh
-# Container entrypoint: wait for PostgreSQL, apply migrations, collect static,
-# then hand the process over to gunicorn.
+# Container entrypoint: wait for PostgreSQL, apply migrations, apply SQL,
+# seed the party register, collect static, then hand the process over to
+# gunicorn.
 #
 # Every step here runs on each container start, so it must stay idempotent:
-# migrate with no pending migrations and collectstatic over an existing tree
-# are both no-ops. `set -e` means a failed step stops the container instead of
-# serving a half-configured app; the restart policy will try again.
+# migrate with no pending migrations, apply_sql with unchanged checksums,
+# seed_parties over an existing register and collectstatic over an existing
+# tree are all no-ops. `set -e` means a failed step stops the container
+# instead of serving a half-configured app; the restart policy will try again.
 
 set -e
 
@@ -60,6 +62,9 @@ gosu app python manage.py migrate --noinput
 
 echo "Applying SQL objects (roles, functions, views, triggers, policies) ..."
 gosu app python manage.py apply_sql --required
+
+echo "Seeding the INEC party register ..."
+gosu app python manage.py seed_parties
 
 echo "Collecting static files ..."
 gosu app python manage.py collectstatic --noinput

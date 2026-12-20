@@ -1,0 +1,22 @@
+{% comment %}
+One chart card from the descriptor built by apps.situation.views._party_chart or
+_child_chart: {kind: "chart"|"note", note, script_id, aria_label, height, title,
+data}. A "note" is a plain sentence shown instead of a canvas when there is
+zero data or only one party/area to compare; a "chart" emits the canvas (with
+role="img" and an aria-label) and the server-rendered JSON it reads through
+static/js/charts.js. The card stays hidden until charts.js has drawn it, so the
+tables and bar lists beside it remain the fallback.
+{% endcomment %}
+{% if chart.kind == "chart" %}
+  <div class="viz-card" style="--chart-height: {{ chart.height }}px">
+    {% if chart.title %}<h3 class="viz-card-title">{{ chart.title }}</h3>{% endif %}
+    <div class="viz-frame">
+      <canvas data-chart-source="{{ chart.script_id }}" role="img"
+              aria-label="{{ chart.aria_label }}">Chart: {{ chart.aria_label }}</canvas>
+    </div>
+    {% if chart.note %}<p class="viz-caption">{{ chart.note }}</p>{% endif %}
+  </div>
+  {{ chart.data|json_script:chart.script_id }}
+{% elif chart.note %}
+  <p class="viz-note">{{ chart.note }}</p>
+{% endif %}

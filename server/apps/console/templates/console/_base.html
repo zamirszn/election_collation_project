@@ -13,6 +13,7 @@
     <a href="{% url 'console_geography_import' %}" {% if section == 'import' %}aria-current="page"{% endif %}>Import</a>
     <a href="{% url 'console_users' %}" {% if section == 'users' %}aria-current="page"{% endif %}>Users</a>
     <a href="{% url 'console_incidents' %}" {% if section == 'incidents' %}aria-current="page"{% endif %}>Incidents</a>
+    <a href="{% url 'officer_home' %}">Verify results</a>
     <a href="{% url 'console_audit' %}" {% if section == 'audit' %}aria-current="page"{% endif %}>Audit log</a>
   </nav>
 

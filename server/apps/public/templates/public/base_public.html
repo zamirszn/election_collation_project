@@ -5,7 +5,14 @@
 {# base.html has no extra-head block yet; the parent will add one. Until then
    this link is loaded from the body, still after app.css, so public.css wins. #}
 <link rel="stylesheet" href="{% static 'css/public.css' %}">
+<link rel="stylesheet" href="{% static 'css/charts.css' %}">
 <script src="{% static 'js/htmx.min.js' %}" defer></script>
+{# Chart.js 4.4.7 is vendored (MIT) at static/js/chart.umd.min.js. The UMD
+   build registers window.Chart; charts.js reads the server-rendered JSON
+   blocks and rebuilds charts inside HTMX-swapped figures panels. Both are
+   deferred and listed in order, so Chart exists before charts.js runs. #}
+<script src="{% static 'js/chart.umd.min.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
 
 <div class="public">
   <nav class="public-nav" aria-label="Public sections">

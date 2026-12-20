@@ -370,6 +370,7 @@ def _child_rows(children, child_key, name_key, url_name, election_id, parties, p
                             "acronym": party["acronym"],
                             "color": _color(party),
                             "width": round(votes * 100 / denominator, 2),
+                            "votes": votes,
                             "votes_display": _fmt(votes),
                         }
                     )
@@ -461,6 +462,166 @@ def _comparison_legend(child_rows) -> list[dict]:
                 seen.add(bar["acronym"])
                 legend.append({"acronym": bar["acronym"], "color": bar["color"]})
     return legend
+
+
+# ---------------------------------------------------------------------------
+# Chart data
+#
+# The templates render the existing bar lists and child tables as the
+# accessible fallback; these helpers only prepare the plain JSON that
+# ``static/js/charts.js`` hands to the vendored Chart.js (4.4.7). A chart is
+# never emitted for zero or single-entry data: the returned "note" is rendered
+# as plain text instead, so no empty canvas is ever placed on the page.
+# ---------------------------------------------------------------------------
+
+
+def _chart_note(note: str) -> dict:
+    return {"kind": "note", "note": note}
+
+
+def _party_chart(party_rows) -> dict:
+    rows = [row for row in party_rows if int(row.get("votes") or 0) > 0]
+    if not rows:
+        return _chart_note(
+            "No party votes have been recorded here yet, so there is nothing to chart."
+        )
+    if len(rows) == 1:
+        row = rows[0]
+        return _chart_note(
+            f"Only one party has recorded votes here: {row['acronym']} with "
+            f"{row['votes_display']} votes."
+        )
+
+    labels = [row["acronym"] for row in rows]
+    values = [int(row["votes"]) for row in rows]
+    colors = [row["color"] for row in rows]
+    summary = "; ".join(
+        f"{row['acronym']} {row['votes_display']}" for row in rows[:6]
+    )
+    if len(rows) > 6:
+        summary += f"; and {len(rows) - 6} more"
+    return {
+        "kind": "chart",
+        "script_id": "party-chart-data",
+        "title": "",
+        "aria_label": f"Bar chart of party votes: {summary}.",
+        "height": min(560, max(220, len(rows) * 30 + 70)),
+        "note": "",
+        "data": {
+            "labels": labels,
+            "datasets": [{"label": "Votes", "data": values, "colors": colors}],
+            "index_axis": "y",
+            "stacked": False,
+            "unit": "votes",
+        },
+    }
+
+
+def _child_chart(child_rows, child_label: str, child_noun: str) -> dict:
+    """Stacked party votes per child (state, LGA or ward), top 12 by votes."""
+    totals = []
+    for child in child_rows or []:
+        bars = child.get("bars") or []
+        total_votes = sum(int(bar.get("votes") or 0) for bar in bars)
+        totals.append((total_votes, child, bars))
+    started = [item for item in totals if item[0] > 0]
+    if not started:
+        return _chart_note(
+            f"No votes have been counted in these {child_label.lower()} yet, so "
+            "there is nothing to chart."
+        )
+    if len(started) == 1:
+        return _chart_note(
+            f"Only one {child_noun} has votes counted so far: {started[0][1]['name']}."
+        )
+
+    started.sort(key=lambda item: (-item[0], str(item[1]["name"])))
+    total_children = len(started)
+    shown = started[:12]
+
+    party_totals: dict[str, int] = {}
+    party_color: dict[str, str] = {}
+    for _, _, bars in started:
+        for bar in bars:
+            acronym = bar["acronym"]
+            party_totals[acronym] = party_totals.get(acronym, 0) + int(
+                bar.get("votes") or 0
+            )
+            party_color.setdefault(acronym, bar["color"])
+    ordered = sorted(party_totals.items(), key=lambda item: (-item[1], item[0]))
+    if len(ordered) > 8:
+        # More than eight series is past the readable ceiling: keep the top
+        # seven parties and fold the tail into one neutral "Other" segment.
+        top = ordered[:7]
+        rest = ordered[7:]
+    else:
+        top = ordered
+        rest = []
+    rest_acronyms = {acronym for acronym, _ in rest}
+
+    labels = [child["name"] for _, child, _ in shown]
+    datasets = []
+    for acronym, _ in top:
+        datasets.append(
+            {
+                "label": acronym,
+                "data": [
+                    sum(
+                        int(bar.get("votes") or 0)
+                        for bar in bars
+                        if bar["acronym"] == acronym
+                    )
+                    for _, _, bars in shown
+                ],
+                "color": party_color[acronym],
+            }
+        )
+    if rest_acronyms:
+        datasets.append(
+            {
+                "label": "Other",
+                "data": [
+                    sum(
+                        int(bar.get("votes") or 0)
+                        for bar in bars
+                        if bar["acronym"] in rest_acronyms
+                    )
+                    for _, _, bars in shown
+                ],
+                "color": "#94a3b8",
+            }
+        )
+
+    notes = []
+    if total_children > len(shown):
+        notes.append(
+            f"Showing the top {len(shown)} of {total_children} "
+            f"{child_label.lower()} by votes counted."
+        )
+    if rest:
+        notes.append(f"Other combines {len(rest)} parties with fewer votes.")
+    leader = "; ".join(
+        f"{child['name']} {sum(int(bar.get('votes') or 0) for bar in bars):,}"
+        for _, child, bars in shown[:5]
+    )
+    return {
+        "kind": "chart",
+        "script_id": "child-chart-data",
+        "title": f"Votes by party in each {child_noun}",
+        "aria_label": (
+            f"Stacked bar chart of party votes in each {child_noun}, most votes "
+            f"first: {leader}."
+        ),
+        "height": min(600, max(260, len(shown) * 34 + 100)),
+        "note": " ".join(notes),
+        "data": {
+            "labels": labels,
+            "datasets": datasets,
+            "index_axis": "y",
+            "stacked": True,
+            "unit": "votes",
+        },
+    }
 
 
 def _crumbs(level, election_id, election, figures) -> list[dict]:
@@ -642,6 +803,8 @@ def situation_election(request, eid: int):
             "summary": _summary(figures),
             "sentences": _sentences(figures),
             "party_rows": party_rows,
+            "party_chart": _party_chart(party_rows),
+            "child_chart": _child_chart(child_rows, "States", "state"),
             "children": child_rows,
             "child_label": "States",
             "child_noun": "state",
@@ -711,6 +874,10 @@ def _area_page(request, level: str, eid: int, area_id: int):
             "summary": _summary(figures),
             "sentences": _sentences(figures),
             "party_rows": party_rows,
+            "party_chart": _party_chart(party_rows),
+            "child_chart": _child_chart(
+                child_rows, config["child_label"], config["child_noun"]
+            ),
             "children": child_rows,
             "child_label": config["child_label"],
             "child_noun": config["child_noun"],
@@ -865,6 +1032,39 @@ def _ward_grid(raw_rows, parties, eid: int, ward_id: int) -> dict:
     return {"rows": body, "totals": totals_row}
 
 
+def _ward_chart_rows(raw_rows, parties) -> list[dict]:
+    """The ward's polling units shaped for ``_child_chart``.
+
+    Only counted (submitted/verified) rows are included, so a flagged result is
+    left out of the chart exactly as it is left out of the totals.
+    """
+    out: list[dict] = []
+    for row in raw_rows:
+        status = row.get("status") or "not_reported"
+        if status not in COUNTED:
+            continue
+        votes = _json_object(row.get("party_votes"))
+        bars: list[dict] = []
+        for party in parties:
+            count = int(votes.get(party["acronym"], 0) or 0)
+            if count > 0:
+                bars.append(
+                    {
+                        "acronym": party["acronym"],
+                        "color": _color(party),
+                        "votes": count,
+                    }
+                )
+        out.append(
+            {
+                "id": row["polling_unit_id"],
+                "name": row.get("pu_name") or row.get("pu_code") or "Polling unit",
+                "bars": bars,
+            }
+        )
+    return out
+
+
 @require_GET
 @role_required("admin")
 @_database_errors
@@ -905,6 +1105,10 @@ def situation_ward(request, eid: int, ward_id: int):
             "grid": grid,
             "party_headers": [party["acronym"] for party in parties],
             "party_rows": party_rows,
+            "party_chart": _party_chart(party_rows),
+            "child_chart": _child_chart(
+                _ward_chart_rows(raw_rows, parties), "Polling units", "polling unit"
+            ),
             "crumbs": _crumbs("ward", eid, election, figures),
         },
     )
@@ -1017,6 +1221,7 @@ def _pu_context(eid: int, ward_id: int, pu_id: int):
         "title": figures["pu_name"],
         "summary": summary,
         "party_rows": party_rows,
+        "party_chart": _party_chart(party_rows),
         "party_form": party_form,
         "images": images,
         "flag_reason": figures.get("flag_reason") or "",

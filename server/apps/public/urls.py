@@ -4,9 +4,9 @@ from django.views.generic import RedirectView
 from . import views
 
 urlpatterns = [
-    # The mobile shell and links written for the old React app use the /live/
+    # Links written for the old app and mobile browsers use the /live/
     # aliases. They are the same public pages, so redirect rather than serve a
-    # duplicate URL that search engines and the WebView would treat separately.
+    # duplicate URL that search engines and browsers would treat separately.
     # The trailing slash is optional: both forms land on the canonical page and
     # query parameters (an election id, for instance) are carried over.
     re_path(

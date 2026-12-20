@@ -292,3 +292,47 @@ def test_a_missing_election_is_a_plain_404_page():
 
     assert response.status_code == 404
     assert "could not be found" in response.content.decode()
+
+
+def test_situation_pages_render_party_and_child_charts():
+    state, lga, ward, unit, election, parties = make_world()
+    make_result(election, unit, parties)
+    client = signed_in_admin()
+
+    for url in (
+        reverse("situation_election", args=[election.id]),
+        reverse("situation_state", args=[election.id, state.id]),
+        reverse("situation_lga", args=[election.id, lga.id]),
+        reverse("situation_ward", args=[election.id, ward.id]),
+    ):
+        body = client.get(url).content.decode()
+        assert "js/chart.umd.min.js" in body, url
+        assert "js/charts.js" in body, url
+        assert 'data-chart-source="party-chart-data"' in body, url
+        assert 'id="party-chart-data"' in body, url
+        # APC 40, PDP 30: the party colours come from the parties table.
+        assert '"labels": ["APC", "PDP"]' in body, url
+        assert '"data": [40, 30]' in body, url
+        # The existing tables and bar lists stay in place as the fallback.
+        assert "s-party-list" in body, url
+
+    ward_body = client.get(
+        reverse("situation_ward", args=[election.id, ward.id])
+    ).content.decode()
+    assert "Polling unit results in this ward" in ward_body
+    assert "data-chart-source" not in ward_body.replace(
+        'data-chart-source="party-chart-data"', ""
+    )
+
+
+def test_election_with_no_votes_shows_a_chart_note_not_an_empty_canvas():
+    state, lga, ward, unit, election, parties = make_world()
+    client = signed_in_admin()
+
+    body = client.get(
+        reverse("situation_election", args=[election.id])
+    ).content.decode()
+
+    assert "No party votes have been recorded here yet" in body
+    assert "No votes have been counted in these states yet" in body
+    assert "data-chart-source" not in body

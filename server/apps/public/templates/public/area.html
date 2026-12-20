@@ -51,6 +51,9 @@
 
 <section class="results-section">
   <h2>{{ child_label }}</h2>
+  {% if child_chart %}
+    {% include "public/partials/_chart.html" with chart=child_chart %}
+  {% endif %}
   {% if children %}
     {% if child_level == 'pu' %}
       <p class="note">Only polling units with published results are listed here.</p>

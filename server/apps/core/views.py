@@ -11,6 +11,7 @@ from django.views.generic import TemplateView
 
 from apps.accounts.forms import AppAuthenticationForm, AppPasswordChangeForm
 from apps.core.db import one, scalar
+from apps.core.home_facts import home_facts_context
 from apps.core.roles import role_url
 
 
@@ -64,6 +65,7 @@ class HomeView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context.update(home_facts_context())
         context.update(_track_context())
         return context
 

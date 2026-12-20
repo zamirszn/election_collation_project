@@ -123,7 +123,7 @@ if (registerFile) {
 // ("STATE SCHOOL, OTUOKE"), so a naive split shifts every column after the name and the
 // registered-voter figure is read out of the wrong cell — which shows up as a handful of units
 // silently loading with no register at all, and a state total that does not reconcile.
-const { parseCsv } = await import('../apps/web/src/lib/csv.js')
+const { parseCsv } = await import('./csv.mjs')
 const parsed = parseCsv(readFileSync(registerFile, 'utf8'))
 const iCode = parsed.headers.indexOf('pu_code')
 const iReg = parsed.headers.findIndex((h) => h.includes('registered') || h === 'voters')

@@ -53,6 +53,9 @@
   <div>
     <h2>Votes by party</h2>
     {% if parties %}
+    {% if party_chart %}
+      {% include "public/partials/_chart.html" with chart=party_chart %}
+    {% endif %}
     <div class="table-scroll">
       <table class="public-table party-table">
         <caption class="visually-hidden">Party votes at this polling unit</caption>
