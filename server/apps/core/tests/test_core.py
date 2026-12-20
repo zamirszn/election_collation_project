@@ -100,8 +100,21 @@ def test_homepage_renders_reference_sections_and_facts():
         'id="how-it-works"',
         'id="faq"',
         "track-count/",
+        "/static/img/bvas-device.svg",
+        "/static/img/ec8a-sheet.svg",
+        "/static/img/ballot-box.svg",
     ]:
         assert text in html
+
+
+def test_homepage_illustrations_are_present_and_are_svg():
+    static_dir = Path(__file__).resolve().parents[3] / "static" / "img"
+    for name in ("ec8a-sheet.svg", "bvas-device.svg", "ballot-box.svg"):
+        path = static_dir / name
+        assert path.is_file(), f"missing illustration {name}"
+        content = path.read_text(encoding="utf-8")
+        assert content.lstrip().startswith("<svg")
+        assert "<title" in content
 
 
 @pytest.mark.django_db(transaction=True)

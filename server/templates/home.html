@@ -143,6 +143,10 @@
 
   <h3 class="home-subhead">The tools INEC uses on election day</h3>
   <div class="tech-panel">
+    <img class="tech-illustration"
+         src="{% static 'img/bvas-device.svg' %}"
+         alt="A handheld accreditation device scanning a fingerprint beside a voter card"
+         width="360" height="480" loading="lazy">
     <dl>
       {% for tool in home_facts.technology %}
         <div class="tech-item">
@@ -209,10 +213,20 @@
   <p class="eyebrow">How this tracker works</p>
   <h2 id="how-heading">How it works</h2>
   <ol>
-    <li><strong>Record.</strong> An agent enters the polling unit figures and photographs the signed EC8A result sheet. A weak connection does not lose the form.</li>
+    <li>
+      <strong>Record.</strong> An agent enters the polling unit figures and photographs the signed EC8A result sheet. A weak connection does not lose the form.
+      <img class="step-illustration"
+           src="{% static 'img/ec8a-sheet.svg' %}"
+           alt="" width="420" height="540" loading="lazy">
+    </li>
     <li><strong>Check the arithmetic.</strong> The tracker checks votes, valid votes and rejected votes against each other, and surfaces unusual figures for review rather than discarding them.</li>
     <li><strong>Verify against the photo.</strong> A ward or LGA officer compares the figures with the signed sheet, then verifies, requests a correction or flags the entry.</li>
-    <li><strong>Roll up.</strong> Reported and verified figures aggregate through ward, LGA, state and national levels, and anyone can drill down to the polling unit.</li>
+    <li>
+      <strong>Roll up.</strong> Reported and verified figures aggregate through ward, LGA, state and national levels, and anyone can drill down to the polling unit.
+      <img class="step-illustration"
+           src="{% static 'img/ballot-box.svg' %}"
+           alt="" width="480" height="400" loading="lazy">
+    </li>
   </ol>
   <div class="home-notes">
     <div class="home-note-card">

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" role="img" aria-labelledby="t">
+  <title id="t">Handheld accreditation device scanning a fingerprint beside a voter card</title>
+  <rect width="360" height="480" rx="24" fill="#f1f5f9"/>
+  <ellipse cx="180" cy="440" rx="110" ry="12" fill="#cbd5e1" opacity=".7"/>
+  <!-- device -->
+  <rect x="96" y="40" width="168" height="380" rx="28" fill="#1e293b"/>
+  <rect x="108" y="56" width="144" height="224" rx="16" fill="#fff"/>
+  <rect x="108" y="56" width="144" height="34" rx="16" fill="#008751"/>
+  <rect x="108" y="74" width="144" height="16" fill="#008751"/>
+  <text x="180" y="79" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="12" font-weight="700" fill="#fff">ACCREDITATION</text>
+  <g fill="none" stroke="#008751" stroke-width="3" stroke-linecap="round">
+    <path d="M150 190c0-18 13-32 30-32s30 14 30 32"/>
+    <path d="M158 196c0-13 9-22 22-22s22 9 22 22v14"/>
+    <path d="M166 202c0-8 6-14 14-14s14 6 14 14v22"/>
+    <path d="M174 208v28"/><path d="M186 208v34"/>
+    <path d="M142 186c0-22 17-40 38-40s38 18 38 40v6"/>
+  </g>
+  <rect x="124" y="116" width="112" height="3" rx="1.5" fill="#008751" opacity=".55"/>
+  <circle cx="228" cy="252" r="14" fill="#008751"/>
+  <path d="M221 252l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="120" y="256" font-family="Poppins, Arial, sans-serif" font-size="11" font-weight="600" fill="#006b40">Voter matched</text>
+  <g fill="#334155"><circle cx="150" cy="320" r="13"/><circle cx="180" cy="320" r="13"/><circle cx="210" cy="320" r="13"/>
+  <circle cx="150" cy="356" r="13"/><circle cx="180" cy="356" r="13"/><circle cx="210" cy="356" r="13"/></g>
+  <rect x="144" y="388" width="72" height="12" rx="6" fill="#334155"/>
+  <!-- PVC card -->
+  <g transform="rotate(-10 280 360)">
+    <rect x="214" y="320" width="130" height="82" rx="10" fill="#fff" stroke="#94a3b8" stroke-width="2"/>
+    <rect x="214" y="320" width="130" height="22" rx="10" fill="#008751"/>
+    <rect x="214" y="332" width="130" height="10" fill="#008751"/>
+    <text x="224" y="336" font-family="Poppins, Arial, sans-serif" font-size="8.5" font-weight="700" fill="#fff">PERMANENT VOTER'S CARD</text>
+    <rect x="224" y="352" width="30" height="36" rx="3" fill="#e2e8f0"/>
+    <circle cx="239" cy="364" r="6" fill="#94a3b8"/><path d="M229 386c0-8 4-12 10-12s10 4 10 12z" fill="#94a3b8"/>
+    <rect x="264" y="354" width="68" height="5" rx="2.5" fill="#cbd5e1"/><rect x="264" y="366" width="52" height="5" rx="2.5" fill="#cbd5e1"/>
+    <rect x="264" y="378" width="60" height="5" rx="2.5" fill="#cbd5e1"/>
+  </g>
+</svg>
