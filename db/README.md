@@ -52,6 +52,10 @@ a member.
   request middleware then runs `SET LOCAL ROLE anon|authenticated` and sets
   `app.uid` for the transaction. The connection role also needs `CREATEROLE`
   (or superuser) the first time `roles.sql` runs, to create the two roles.
+  On PostgreSQL 16 a non-superuser `CREATEROLE` role (Render's managed
+  Postgres) gets only `ADMIN OPTION` on the roles it creates, not `SET OPTION`,
+  so `SET ROLE` fails until the explicit `GRANT ... WITH SET TRUE` in
+  `roles.sql` runs; the file therefore always grants and never skips.
 - `app.ip` may be set by the application (for example from
   `X-Forwarded-For`). The audit trigger records the first address if it is set
   and NULL otherwise. The current middleware does not set it yet.

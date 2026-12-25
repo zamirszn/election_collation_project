@@ -32,20 +32,19 @@ grant usage on schema public to anon, authenticated;
 -- Membership is what makes `SET LOCAL ROLE` possible. It does not by itself
 -- grant object privileges -- those are explicit in db/policies.sql -- and it
 -- does not change what the owner can do before the switch.
+--
+-- Always grant, never skip when "a membership row exists". On PostgreSQL 16 a
+-- non-superuser CREATEROLE role (Render's managed Postgres) that runs
+-- `create role` is automatically recorded as a member with ADMIN OPTION but
+-- with SET OPTION off, so `SET ROLE` is still refused. The explicit
+-- `with set true` adds the SET option to that membership. It is idempotent:
+-- re-running keeps the options in place, and on a superuser-run database it
+-- creates the only membership row.
 do $$
 declare
   r text;
 begin
   foreach r in array array['anon', 'authenticated'] loop
-    if not exists (
-      select 1
-      from pg_auth_members m
-      join pg_roles granted on granted.oid = m.roleid
-      join pg_roles member  on member.oid  = m.member
-      where granted.rolname = r
-        and member.rolname = current_user
-    ) then
-      execute format('grant %I to %I', r, current_user);
-    end if;
+    execute format('grant %I to %I with set true', r, current_user);
   end loop;
 end $$;
