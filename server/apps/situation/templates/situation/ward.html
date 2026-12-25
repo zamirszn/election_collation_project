@@ -13,6 +13,9 @@
     its reason and left out of the totals; an over-voted row is a real figure and
     stays in, marked.
   </p>
+  {% if child_chart %}
+    {% include "situation/_chart.html" with chart=child_chart %}
+  {% endif %}
   <div class="c-table-wrap">
     <table class="c-table c-table--compact s-grid-table">
       <caption class="s-visually-hidden">Polling unit results in this ward</caption>

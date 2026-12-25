@@ -1377,7 +1377,9 @@ IMPORT_COLUMNS = (
 )
 
 
-def _records_from_upload(upload):
+def _records_from_upload(upload, required_columns=IMPORT_COLUMNS):
+    columns = tuple(required_columns)
+    columns_text = ", ".join(columns)
     filename = (upload.name or "").lower()
     if filename.endswith(".csv"):
         try:
@@ -1387,14 +1389,12 @@ def _records_from_upload(upload):
         grid = list(csv.reader(io.StringIO(text)))
         records = records_from_grid(grid)
         if not records.headers:
-            return None, (
-                "The file needs a header row with: " + ", ".join(IMPORT_COLUMNS) + "."
-            )
-        missing = [column for column in IMPORT_COLUMNS if column not in records.headers]
+            return None, "The file needs a header row with: " + columns_text + "."
+        missing = [column for column in columns if column not in records.headers]
         if missing:
             return None, (
                 "The file is missing " + ", ".join(missing) + ". Expected columns: "
-                + ", ".join(IMPORT_COLUMNS) + "."
+                + columns_text + "."
             )
         return records, None
 
@@ -1414,17 +1414,17 @@ def _records_from_upload(upload):
         for sheet in sheets:
             records = records_from_grid(sheet.rows)
             if records.headers:
-                missing = [column for column in IMPORT_COLUMNS if column not in records.headers]
+                missing = [column for column in columns if column not in records.headers]
                 if not missing:
                     return records, None
                 last_missing = missing
         if last_missing:
             return None, (
                 "The workbook is missing " + ", ".join(last_missing) + ". Expected columns: "
-                + ", ".join(IMPORT_COLUMNS) + "."
+                + columns_text + "."
             )
         return None, (
-            "The workbook needs a header row with: " + ", ".join(IMPORT_COLUMNS) + "."
+            "The workbook needs a header row with: " + columns_text + "."
         )
 
     return None, "Choose a .csv, .xlsx or .xlsm file."
@@ -2023,6 +2023,303 @@ def user_edit(request, pk):
         },
         status=400 if (save_error or password_error or toggle_error) else 200,
     )
+
+
+# ---------------------------------------------------------------------------
+# Agent import
+# ---------------------------------------------------------------------------
+
+AGENT_IMPORT_REQUIRED = ("full_name", "pu_code", "password")
+AGENT_IMPORT_OPTIONAL = ("email", "phone")
+AGENT_IMPORT_COLUMNS = AGENT_IMPORT_REQUIRED + AGENT_IMPORT_OPTIONAL
+# The old web app's rule (apps/web/src/lib/phone.js): after normalisation a
+# number is international, starting with + and holding 8 to 15 digits.
+AGENT_PHONE = re.compile(r"\+[0-9]{8,15}")
+
+
+def _clean_agent_record(record):
+    """Normalise one uploaded row -> (values, issues), before database checks."""
+    values = {
+        "line": record.get("_line") or "?",
+        "full_name": (record.get("full_name") or "").strip(),
+        "pu_code": (record.get("pu_code") or "").strip(),
+        "email": (record.get("email") or "").strip().lower(),
+        "phone": normalize_phone(record.get("phone") or ""),
+        "password": record.get("password") or "",
+    }
+    issues = []
+    if not values["full_name"]:
+        issues.append("name is empty")
+    if not values["email"] and not values["phone"]:
+        issues.append("needs an email or a phone")
+    if values["email"]:
+        try:
+            validate_email(values["email"])
+        except ValidationError:
+            issues.append("email looks invalid")
+    if values["phone"] and not AGENT_PHONE.fullmatch(values["phone"]):
+        issues.append("phone looks invalid")
+    if not values["pu_code"]:
+        issues.append("pu_code is empty")
+    if len(values["password"]) < 8:
+        issues.append("password under 8 characters")
+    return values, issues
+
+
+def _validate_agent_records(records):
+    """Return (ready_rows, problems) for uploaded agent records.
+
+    ``ready_rows`` carry the resolved ``polling_unit_id``. ``problems`` are
+    plain sentences with the spreadsheet's own line number. Contact details
+    that already belong to an account are reported as problems, so the review
+    step skips them instead of hitting the unique constraint at creation time.
+    """
+    raw_rows = []
+    codes = set()
+    for record in records.rows:
+        values, issues = _clean_agent_record(record)
+        raw_rows.append((values, issues))
+        if values["pu_code"]:
+            codes.add(values["pu_code"])
+
+    known_units = {}
+    if codes:
+        for row in rows(
+            "select id, pu_code, name from polling_units where pu_code = any(%s::text[])",
+            [sorted(codes)],
+        ):
+            known_units[row["pu_code"]] = row
+
+    emails = {values["email"] for values, _ in raw_rows if values["email"]}
+    phones = {values["phone"] for values, _ in raw_rows if values["phone"]}
+    existing_emails = set()
+    existing_phones = set()
+    if emails:
+        for row in rows(
+            "select lower(email) as email from app_users where lower(email) = any(%s::text[])",
+            [sorted(emails)],
+        ):
+            existing_emails.add(row["email"])
+    if phones:
+        for row in rows(
+            "select phone from app_users where phone = any(%s::text[])",
+            [sorted(phones)],
+        ):
+            existing_phones.add(row["phone"])
+
+    ready = []
+    problems = []
+    seen_contacts = set()
+    for values, issues in raw_rows:
+        unit = known_units.get(values["pu_code"])
+        if values["pu_code"] and unit is None:
+            issues.append(f'unknown polling unit "{values["pu_code"]}"')
+        for key in (values["email"], values["phone"]):
+            if not key:
+                continue
+            if key in seen_contacts:
+                issues.append(f"{key} appears twice in this file")
+            seen_contacts.add(key)
+        if values["email"] and values["email"] in existing_emails:
+            issues.append("an account already uses that email address")
+        if values["phone"] and values["phone"] in existing_phones:
+            issues.append("an account already uses that phone number")
+
+        if issues:
+            label = values["full_name"] or "no name"
+            problems.append(f"Line {values['line']} ({label}): " + "; ".join(issues))
+        else:
+            ready.append(
+                {
+                    "line": values["line"],
+                    "full_name": values["full_name"],
+                    "pu_code": values["pu_code"],
+                    "polling_unit_id": unit["id"],
+                    "pu_name": unit["name"],
+                    "email": values["email"] or None,
+                    "phone": values["phone"] or None,
+                    "password": values["password"],
+                }
+            )
+    return ready, problems
+
+
+def _create_imported_agents(items):
+    """Create the reviewed rows in one transaction; return (created, failures).
+
+    Each row runs in its own savepoint so one refused row (a contact taken in
+    the meantime, a polling unit removed since the review) does not undo the
+    others and is reported with its line number.
+    """
+    created = 0
+    failures = []
+    with transaction.atomic():
+        for item in items:
+            line = item.get("line") if isinstance(item, dict) else "?"
+            name = (item.get("full_name") or "").strip() if isinstance(item, dict) else ""
+            label = name or "no name"
+            try:
+                with transaction.atomic():
+                    if not isinstance(item, dict):
+                        raise ValueError("row was not understood")
+                    full_name = (item.get("full_name") or "").strip()
+                    pu_code = (item.get("pu_code") or "").strip()
+                    email = (item.get("email") or "").strip().lower()
+                    phone = normalize_phone(item.get("phone") or "")
+                    password = item.get("password") or ""
+                    if not full_name:
+                        raise ValueError("name is empty")
+                    if not email and not phone:
+                        raise ValueError("needs an email or a phone")
+                    if email:
+                        try:
+                            validate_email(email)
+                        except ValidationError:
+                            raise ValueError("email looks invalid")
+                    if phone and not AGENT_PHONE.fullmatch(phone):
+                        raise ValueError("phone looks invalid")
+                    if len(password) < 8:
+                        raise ValueError("password under 8 characters")
+                    if not pu_code:
+                        raise ValueError("pu_code is empty")
+                    unit = one("select id from polling_units where pu_code = %s", [pu_code])
+                    if unit is None:
+                        raise ValueError(f'unknown polling unit "{pu_code}"')
+                    if email and one(
+                        "select id from app_users where lower(email) = lower(%s)", [email]
+                    ):
+                        raise ValueError("an account already uses that email address")
+                    if phone and one(
+                        "select id from app_users where phone = %s", [phone]
+                    ):
+                        raise ValueError("an account already uses that phone number")
+                    cleaned = {
+                        "full_name": full_name,
+                        "email": email or None,
+                        "phone": phone or None,
+                        "assignment": {
+                            "polling_unit_id": unit["id"],
+                            "ward_id": None,
+                            "lga_id": None,
+                        },
+                    }
+                    _create_user(cleaned, User.Role.AGENT, password)
+            except ValueError as exc:
+                failures.append({"line": line, "name": label, "reason": str(exc)})
+            except IntegrityError:
+                failures.append(
+                    {
+                        "line": line,
+                        "name": label,
+                        "reason": (
+                            "another account already uses that email address or phone number"
+                        ),
+                    }
+                )
+            except DatabaseError as exc:
+                failures.append(
+                    {
+                        "line": line,
+                        "name": label,
+                        "reason": _database_sentence(
+                            exc, "That account could not be created just now. Please try again."
+                        ),
+                    }
+                )
+            else:
+                created += 1
+    return created, failures
+
+
+@require_http_methods(["GET", "POST"])
+@role_required("admin")
+def user_import(request):
+    error = None
+    problems = []
+    good_rows = []
+    payload_json = ""
+    file_name = ""
+    result = None
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        if action == "create":
+            raw_payload = request.POST.get("payload") or ""
+            try:
+                items = json.loads(raw_payload)
+            except (TypeError, ValueError):
+                items = None
+            if not isinstance(items, list) or not items:
+                error = "The list of rows could not be read. Upload the file again."
+            else:
+                created, failures = _create_imported_agents(items)
+                result = {"created": created, "failures": failures, "total": len(items)}
+                if created:
+                    messages.success(
+                        request,
+                        f"{created} agent{'s' if created != 1 else ''} created.",
+                    )
+        else:
+            upload = request.FILES.get("file")
+            if upload is None:
+                error = "Choose a file to import."
+            else:
+                file_name = upload.name
+                records, error = _records_from_upload(upload, AGENT_IMPORT_REQUIRED)
+                if error is None:
+                    if not records.rows:
+                        error = "The file has no data rows."
+                    else:
+                        ready, problems = _validate_agent_records(records)
+                        if ready:
+                            good_rows = [
+                                {key: value for key, value in row.items() if key != "password"}
+                                for row in ready
+                            ]
+                            payload = [
+                                {
+                                    "line": row["line"],
+                                    "full_name": row["full_name"],
+                                    "pu_code": row["pu_code"],
+                                    "email": row["email"],
+                                    "phone": row["phone"],
+                                    "password": row["password"],
+                                }
+                                for row in ready
+                            ]
+                            payload_json = json.dumps(payload, ensure_ascii=False)
+
+    return render(
+        request,
+        "console/user_import.html",
+        {
+            "section": "users",
+            "title": "Import agents",
+            "subtitle": "Create agent logins from a spreadsheet or CSV.",
+            "error": error,
+            "problems": problems,
+            "good_rows": good_rows,
+            "payload_json": payload_json,
+            "file_name": file_name,
+            "result": result,
+            "columns": AGENT_IMPORT_COLUMNS,
+            "required_columns": AGENT_IMPORT_REQUIRED,
+            "optional_columns": AGENT_IMPORT_OPTIONAL,
+        },
+        status=400 if error else 200,
+    )
+
+
+@require_GET
+@role_required("admin")
+def user_import_template(request):
+    sample = (
+        "full_name,pu_code,password,email,phone\r\n"
+        "Ada Obi,25-10-01-001,ChangeMe123!,ada@example.com,08012345678\r\n"
+    )
+    response = HttpResponse(sample, content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="agents_template.csv"'
+    return response
 
 
 # ---------------------------------------------------------------------------

@@ -3,15 +3,16 @@
 > **Rewrite in progress (2026-12-16).** The application is moving to Django,
 > PostgreSQL and one Docker-hosted server, with no Supabase services and no
 > React. The new code lives in `server/` and `db/`; see
-> `docs/plan-django-rewrite.md` and `server/README.md`. Everything below
-> describes the previous stack and remains the requirements reference until
-> the rewrite reaches parity.
+> `docs/plan-django-rewrite.md` and `server/README.md`. The old React app
+> (`apps/web/`), the Supabase project (`supabase/`) and the Flutter mobile shell
+> have been removed. Everything below describes the previous stack and remains
+> the requirements reference.
 
-**Version:** 2.0 | **Status:** Draft | **Repo type:** Monorepo (web + mobile + Supabase)
+**Version:** 2.0 | **Status:** Draft | **Repo type:** Monorepo (web + backend)
 
-> This document supersedes the original `docs/PRD.md` (v1.0, web only). v1.0 listed native mobile apps as a non-goal; that is now in scope as a WebView shell around the web app. Sections about agent, officer, public and admin behaviour in v1.0 still hold unless changed below.
+> This document supersedes the original `docs/PRD.md` (v1.0, web only). Native/Flutter mobile apps have been dropped from scope; the responsive web app is used in a mobile browser. Sections about agent, officer, public and admin behaviour in v1.0 still hold unless changed below.
 
-> **Positioning:** This is an unofficial party/observer result tracking tool. Only INEC's official collation and the IReV portal are legally authoritative. Every public page and the mobile app's store listing carry that notice.
+> **Positioning:** This is an unofficial party/observer result tracking tool. Only INEC's official collation and the IReV portal are legally authoritative. Every public page carries that notice.
 
 > **Rule for coding agents:** always pull the latest changes before starting any work. Details in section 15.
 
@@ -21,7 +22,6 @@
 
 The platform lets polling unit agents enter results and upload the signed result sheet (EC8A), lets officers verify them, and shows live roll-ups to the public from polling unit up to state. The web app and Supabase backend exist today (Features 1 to 5 and the homepage are built). This version adds:
 
-1. A **mobile app** (Flutter WebView shell) that loads the web app and adds native camera, permissions and connectivity handling.
 2. **By-election support**: an election has a state, the state has LGAs, then wards and polling units, and an election can cover only part of that tree.
 3. A **monorepo** so web, mobile and database changes ship together.
 4. A clear **data shape**, taken from three sample workbooks (Ekeremor, Kolokuma/Opokuma, Ogbia) supplied by Zamir. They show the structure only and are not data to load.
@@ -41,7 +41,7 @@ The platform lets polling unit agents enter results and upload the signed result
 
 ## 3. Non-Goals
 
-- Rebuilding the web screens as native Flutter screens (revisit only if the WebView proves insufficient, see section 8).
+- Native mobile apps (including a Flutter/WebView shell) — dropped from scope; the responsive web app runs in the mobile browser.
 - Any connection to INEC systems.
 - OCR, SMS/USSD fallback and anomaly detection (still Phase 2).
 - A separate backend server. Supabase remains the only backend.
@@ -129,26 +129,7 @@ The constraint removed to allow this is `check (total_votes_cast <= accredited_v
 
 ### 6.4 Mobile app
 
-**Approach.** A Flutter app with one WebView that loads the hosted web app. No screens are duplicated natively.
-
-Requirements
-- M1. Loads the web app from a configurable URL per environment (dev, staging, production), set at build time.
-- M2. Camera and photo library work from the agent's photo upload (the web uses a file input with `capture="environment"`). The shell must request the OS permissions and handle the file chooser.
-- M3. Sign-in persists across app restarts. The web session lives in browser storage, so the WebView's storage must persist and be tested on low-end Android devices.
-- M4. Navigation stays inside the app's own domain. External links open in the system browser.
-- M5. Android back button navigates web history, then exits.
-- M6. A native "no connection" screen with retry when the page cannot load.
-- M7. Opens on a choice between **View live results** (no account) and **Staff sign in**. Signed-in users go straight to their role's home. The marketing homepage is skipped in the app.
-- M8. HTTPS only. No secrets in the app. Debugging disabled in release builds.
-- M9. Splash screen and app icon in the platform's branding, with the "unofficial" notice in the store listing and an About screen.
-- M10. Share links from the web (such as a ward page) open in the app when installed (phase 2).
-
-**Known limitations to design around**
-- The offline submit queue (IndexedDB, retry every 30 seconds) only runs while the page is open. If the agent closes or backgrounds the app, queued results wait until it is reopened. The UI must keep telling agents to wait for the "sent" confirmation.
-- Public pages are not available offline until the web app gets a service worker (Feature 6). A WebView alone does not add that.
-- Mitigation path: ship with the limitation and clear messaging first, then add the PWA service worker, then consider a native queue that sends in the background if field testing shows lost submissions.
-
-**Android first.** iOS follows if Q4 says it is needed. File chooser and permission handling differ between the platforms and each needs its own device testing.
+**Dropped from scope.** There is no Flutter/WebView shell and no native app. Staff and the public use the responsive web app in a mobile browser; the agent pages still provide the camera input (`capture="environment"`) and the offline queue in the browser.
 
 ### 6.5 Web changes
 
@@ -238,7 +219,7 @@ Section 6.7 describes the public, no-login flow, which is built. The **situation
 - U1. No raw database or developer text is shown to a user. Failures read as a plain sentence with a short code to quote to support; the underlying text stays in the audit log.
 - U2. Every screen has a next step, including empty ones, and a first-time admin sees the order of setup (polling units, parties, election, users) rather than being led straight to creating an election.
 - U3. A request that fails is not reported as "nothing here". Offline is stated as offline, with a retry.
-- U4. Interactive targets are at least 44px on a phone; numeric fields open a number pad; nothing depends on hover, which does not exist in the mobile WebView.
+- U4. Interactive targets are at least 44px on a phone; numeric fields open a number pad; nothing depends on hover.
 - U5. Jargon is not used in the interface: "polling unit" rather than "PU", "the areas it covers" rather than "scope", and status words from a single shared list.
 
 ## 7. Monorepo Structure
@@ -246,8 +227,7 @@ Section 6.7 describes the public, no-login flow, which is built. The **situation
 ```
 collation/
 ├── apps/
-│   ├── web/              # existing React + Vite + Tailwind app, moved as-is
-│   └── mobile/           # Flutter WebView shell
+│   └── web/              # existing React + Vite + Tailwind app, moved as-is
 ├── supabase/             # schema.sql, 02...05_*.sql, new migrations, seed.sql
 │   └── functions/
 │       └── admin-users/  # Edge Function (service_role stays here only)
@@ -260,22 +240,20 @@ collation/
 ```
 
 **Rules**
-- Flutter and Node tooling stay separate: each app keeps its own dependency files and build commands.
+- Node tooling stays in `apps/web` while the old stack is still present.
 - `supabase/` lives at the repo root because both apps depend on it. Every schema change is a numbered SQL file or migration, reviewed with the screens that use it.
 - Netlify builds only `apps/web`: set the base directory to `apps/web` and confirm the publish path on the first deploy.
-- CI runs per path: web lint and build when `apps/web/**` changes, Flutter analyze and tests when `apps/mobile/**` changes, SQL checks when `supabase/**` changes.
-- `.gitignore` must include `node_modules`, `dist`, `.env`, `.DS_Store`, **`supabase/.temp`** (it holds project link details and is not ignored today), Flutter build output, and keystore files.
+- CI runs per path: web lint and build when `apps/web/**` changes, SQL checks when `supabase/**` changes.
+- `.gitignore` must include `node_modules`, `dist`, `.env`, `.DS_Store`, **`supabase/.temp`** (it holds project link details and is not ignored today), and keystore files.
 - Environment values (Supabase URL, anon key, web app URL) come from per-environment config, never from committed files. The `service_role` key never appears in the repo.
 
 ## 8. Technical Decisions
 
 | Decision | Choice | Reason |
 |---|---|---|
-| Mobile approach | Flutter WebView shell | Reuses the finished web app; native only where the browser falls short |
-| WebView package | Decide in a short spike | Compare `webview_flutter` and `flutter_inappwebview` on file chooser, camera permission and storage persistence |
+| Mobile approach | Responsive web app in a mobile browser (no native app) | One codebase; the browser handles camera input and offline storage |
 | Backend | Existing Supabase project | Already holds the schema, RLS, storage, realtime and the admin Edge Function |
 | Hosting | Netlify for web, Play Store for Android | Existing deploy flow |
-| Re-evaluate native screens | If field tests show lost submissions or unusable camera flow | A WebView is the lowest-effort start, not a promise |
 | Spreadsheet read and write | Hand-rolled in `apps/web/src/lib/` (`xlsx.js`, `xlsxWrite.js`) | The only SheetJS build on npm is 0.18.5, which carries CVE-2023-30533, and the fixed releases are published off the registry and cannot be installed. An `.xlsx` is a ZIP of XML parts; both directions are a few hundred lines, and the reader is the shared path for every import, so a defect there is visible in one place |
 | Workbooks out | The owner's shape — one tab per ward (`lib/wardSheet.js`) | The officers are already filling in a sheet that looks like this, and a template that does not round-trip is a template nobody uses. Read back whole, so an LGA is one upload |
 
@@ -305,11 +283,9 @@ collation/
 | M0 | Monorepo migration | Web app moved to `apps/web`, Netlify deploys from it, CI green, `.gitignore` fixed |
 | M1 | Election scope | Migration, scope-aware views, admin UI and agent/officer filtering working on test data |
 | M2 | Import conversion script | Script turns a ward sheet into the importer's CSV and passes the importer's checks on the sample workbooks |
-| M3 | Mobile shell spike | WebView package chosen; login, persistence, camera and photo upload working on real Android devices |
-| M4 | Mobile shell v1 | Items M1 to M9 done; internal test build distributed |
 | M5 | Web Feature 6 and live viewing | Service worker, change-password, cached totals for viewers, load test for agents and viewers, security review |
 | M6 | Dry run | Pilot with real devices on 3G/4G and fake agents across several wards |
-| M7 | Release | Store listing, privacy notice and unofficial-tool notice live; election-day support plan ready |
+| M7 | Release | Privacy notice and unofficial-tool notice live; election-day support plan ready |
 | M8 | Admin situation room | Descent from election to ward to polling unit with charts at every level; the ward grid from 6.3; over-voting and over-accreditation stored and flagged rather than blocked; geography CRUD; INEC's register for Bayelsa, Abia and Benue loaded (R11–R13); the usability requirements U1–U5 met on all three surfaces |
 
 M8 is being delivered **out of order, immediately after M1**, because the situation room is what makes collected results watchable and it is the milestone the owner asked for next. It absorbs **M2** (the conversion script), which S9's import needs — so M2 no longer stands alone. M3 to M7 keep their numbers and their order.
@@ -318,12 +294,11 @@ M8 is being delivered **out of order, immediately after M1**, because the situat
 
 | Risk | Mitigation |
 |---|---|
-| Camera or file chooser fails inside the WebView on some phones | Early spike on low-end Android; fall back to gallery pick; consider native camera via a bridge |
+| Camera or file chooser fails in some mobile browsers | Test on low-end Android browsers; fall back to gallery pick |
 | Queued submissions stuck when the app is closed | Clear "wait for sent" messaging; background send as a later option; admin can see unreported units |
-| WebView storage cleared by the OS | Test on low memory; keep drafts short-lived; prompt re-login gracefully |
+| Browser storage cleared by the OS | Test on low memory; keep drafts short-lived; prompt re-login gracefully |
 | By-election scope done wrong shows false "not reported" | Scope tests on a seeded multi-LGA election before real data |
 | Polling unit moves after results exist (re-import changes the ward) | Block ward changes once results exist, or warn in the importer |
-| Store rejection for a thin WebView wrapper or political content | Add native value (permissions, offline screen, About), clear unofficial notice, check each store's policy for election content |
 | Traffic spike on election day from agents and viewers | Cached totals, paid plan, load test to the Q9 target |
 | Data leakage via repo | `.env` and `supabase/.temp` ignored, no service key in the client, secret scanning in CI |
 | Removing the over-voting guard weakens data integrity | Both checks are computed and shown at every level as counts of affected units, never netted; the arithmetic check `total = valid + rejected` is kept; the migration drops the constraint by discovered name so it cannot remove the arithmetic guard by mistake |

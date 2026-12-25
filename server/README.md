@@ -26,6 +26,7 @@ export POSTGRES_DB=collation POSTGRES_USER=collation POSTGRES_PASSWORD=...
 export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432
 python manage.py migrate
 python manage.py apply_sql --required
+python manage.py seed_parties
 python manage.py createsuperuser
 python manage.py runserver
 ```
@@ -33,6 +34,12 @@ python manage.py runserver
 `apply_sql` runs `db/*.sql` (roles, functions, views, triggers, policies)
 after migrations create the tables. It records a checksum per file, so it is
 safe to re-run; use `--force` while editing those files.
+
+`seed_parties` upserts the 22 INEC parties (acronym, name, color). It is
+idempotent, preserves existing logos and leaves custom parties alone, so it is
+safe to run repeatedly; the container entrypoint runs it on every start.
+For local demo geography and a sample election, use `manage.py seed_demo`
+instead (development only).
 
 ## Layout
 

@@ -4,6 +4,12 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/console.css' %}">
 <link rel="stylesheet" href="{% static 'css/situation.css' %}">
+<link rel="stylesheet" href="{% static 'css/charts.css' %}">
+{# Chart.js 4.4.7 is vendored (MIT) at static/js/chart.umd.min.js. The UMD
+   build registers window.Chart; charts.js reads the server-rendered JSON
+   blocks. Order matters: Chart must load before charts.js (both defer). #}
+<script src="{% static 'js/chart.umd.min.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
 <div class="console situation">
   <nav class="c-nav" aria-label="Admin console sections">
     <a href="{% url 'console_home' %}">Overview</a>

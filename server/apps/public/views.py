@@ -227,6 +227,183 @@ def _shape_party_totals(data, mode):
     return [party for party in data if party["shown_votes"] > 0], total
 
 
+# ---------------------------------------------------------------------------
+# Chart data
+#
+# The tables stay the source of truth and the no-JS fallback; these helpers
+# only build the plain JSON that ``static/js/charts.js`` passes to the vendored
+# Chart.js (4.4.7). A chart is only described when there is something to
+# compare: zero data or a single party/child becomes a plain note, so the
+# templates never emit an empty canvas.
+# ---------------------------------------------------------------------------
+
+
+def _fmt_count(value) -> str:
+    return f"{int(value or 0):,}"
+
+
+def _party_chart(parties) -> dict:
+    rows = []
+    for party in parties or []:
+        votes = int(party.get("shown_votes") or party.get("votes") or 0)
+        if votes > 0:
+            rows.append((party, votes))
+    if not rows:
+        return {
+            "kind": "note",
+            "note": "No party votes have been published here yet, so there is "
+            "nothing to chart.",
+        }
+    rows.sort(key=lambda item: (-item[1], str(item[0].get("acronym") or "")))
+    if len(rows) == 1:
+        party, votes = rows[0]
+        return {
+            "kind": "note",
+            "note": f"Only one party has published votes here: "
+            f"{party['acronym']} with {_fmt_count(votes)} votes.",
+        }
+
+    labels = [str(party["acronym"]) for party, _ in rows]
+    values = [votes for _, votes in rows]
+    colors = [party.get("color") or "#64748b" for party, _ in rows]
+    summary = "; ".join(
+        f"{party['acronym']} {_fmt_count(votes)}" for party, votes in rows[:6]
+    )
+    if len(rows) > 6:
+        summary += f"; and {len(rows) - 6} more"
+    return {
+        "kind": "chart",
+        "script_id": "party-chart-data",
+        "title": "",
+        "aria_label": f"Bar chart of party votes: {summary}.",
+        "height": min(560, max(220, len(rows) * 30 + 70)),
+        "note": "",
+        "data": {
+            "labels": labels,
+            "datasets": [
+                {"label": "Votes", "data": values, "colors": colors}
+            ],
+            "index_axis": "y",
+            "stacked": False,
+            "unit": "votes",
+        },
+    }
+
+
+def _child_votes_chart(
+    rows, name_key, value_key, child_label, child_noun, meta_fn
+):
+    """Votes cast per child area, highest first, top 12.
+
+    Returns ``None`` when there are no child rows at all; a plain note when
+    rows exist but none has a positive figure or only one does.
+    """
+    if not rows:
+        return None
+    items = []
+    for row in rows:
+        value = int(row.get(value_key) or 0)
+        if value > 0:
+            items.append((value, row))
+    if not items:
+        return {
+            "kind": "note",
+            "note": f"No votes have been cast in these {child_label.lower()} "
+            "yet, so there is nothing to chart.",
+        }
+    items.sort(
+        key=lambda item: (-item[0], str(item[1].get(name_key) or ""))
+    )
+    if len(items) == 1:
+        value, row = items[0]
+        return {
+            "kind": "note",
+            "note": f"Only one {child_noun} has votes recorded so far: "
+            f"{row.get(name_key)} ({_fmt_count(value)} votes cast).",
+        }
+
+    total = len(items)
+    shown = items[:12]
+    labels = [str(row.get(name_key) or "") for _, row in shown]
+    values = [value for value, _ in shown]
+    meta = [meta_fn(row) for _, row in shown]
+    notes = []
+    if total > len(shown):
+        notes.append(
+            f"Showing the top {len(shown)} of {total} {child_label.lower()} "
+            "by votes cast."
+        )
+    leader = "; ".join(
+        f"{row.get(name_key)} {_fmt_count(value)}" for value, row in shown[:5]
+    )
+    plural = child_label.lower()
+    return {
+        "kind": "chart",
+        "script_id": "child-chart-data",
+        "title": f"Votes cast by {child_noun}",
+        "aria_label": f"Bar chart of votes cast by {child_noun}, highest "
+        f"first: {leader}. {plural.capitalize()} with no votes cast are not "
+        "shown.",
+        "height": min(560, max(240, len(shown) * 32 + 90)),
+        "note": " ".join(notes),
+        "data": {
+            "labels": labels,
+            "datasets": [
+                {"label": "Votes cast", "data": values, "color": "#0f6b43"}
+            ],
+            "meta": meta,
+            "index_axis": "y",
+            "stacked": False,
+            "unit": "votes",
+        },
+    }
+
+
+def _area_child_chart(children, config, level) -> dict | None:
+    if not children:
+        return None
+    child_level = config["child_level"]
+    value_key = (
+        "total_votes_cast" if child_level == "pu" else "shown_total_votes_cast"
+    )
+    if child_level == "pu":
+        def meta_fn(row):
+            return f"PU code {row.get('pu_code') or '—'}"
+    else:
+        def meta_fn(row):
+            return (
+                f"{_fmt_count(row.get('reported_pus'))} of "
+                f"{_fmt_count(row.get('total_pus'))} polling units reported"
+            )
+    return _child_votes_chart(
+        children,
+        "display_name",
+        value_key,
+        config["child_label"],
+        {"lga": "local government", "ward": "ward", "pu": "polling unit"}[
+            child_level
+        ],
+        meta_fn,
+    )
+
+
+def _election_child_chart(lgas) -> dict | None:
+    def meta_fn(row):
+        return (
+            f"{_fmt_count(row.get('reported_pus'))} of "
+            f"{_fmt_count(row.get('total_pus'))} polling units reported"
+        )
+
+    return _child_votes_chart(
+        lgas,
+        "lga_name",
+        "shown_total_votes_cast",
+        "Local governments",
+        "local government",
+        meta_fn,
+    )
+
+
 @require_GET
 def results_index(request):
     figures = rows(
@@ -302,6 +479,8 @@ def election_results(request, eid):
             "has_reports": has_reports,
             "parties": parties,
             "party_total": party_total,
+            "party_chart": _party_chart(parties),
+            "child_chart": _election_child_chart(lgas),
         },
     )
 
@@ -327,6 +506,7 @@ def election_figures_block(request, eid):
             "mode": mode,
             "parties": parties,
             "party_total": party_total,
+            "party_chart": _party_chart(parties),
         },
     )
 
@@ -443,6 +623,10 @@ def _area(request, level, pk):
             "figures_block_name": f"public_{level}_figures_block",
             "parties": parties,
             "party_total": party_total,
+            "party_chart": _party_chart(parties),
+            "child_chart": (
+                _area_child_chart(children, config, level) if eid is not None else None
+            ),
             "children": children,
             "child_label": config["child_label"],
             "child_level": config["child_level"],
@@ -517,6 +701,7 @@ def _area_figures_block(request, level, pk):
             "figures": figures,
             "parties": parties,
             "party_total": party_total,
+            "party_chart": _party_chart(parties),
         },
     )
 
@@ -646,6 +831,7 @@ def pu_detail(request, pk):
             "figures": figures,
             "parties": parties,
             "party_total": party_total,
+            "party_chart": _party_chart(parties),
             "registered_available": unit["registered_voters"] is not None,
             "turnout": turnout,
             "show_turnout": turnout is not None,

@@ -2,9 +2,13 @@
 Party totals with a bar per party. Expects ``party_rows`` from
 apps.situation.views._party_rows: votes, share and bar widths are precomputed.
 {% endcomment %}
-{% if party_rows %}
+{% if party_rows or party_chart %}
 <section class="c-section s-parties" aria-labelledby="party-heading">
   <h2 id="party-heading">Party votes</h2>
+  {% if party_chart %}
+    {% include "situation/_chart.html" with chart=party_chart %}
+  {% endif %}
+  {% if party_rows %}
   <ol class="s-party-list">
     {% for row in party_rows %}
       <li class="s-party">
@@ -28,5 +32,6 @@ apps.situation.views._party_rows: votes, share and bar widths are precomputed.
       </li>
     {% endfor %}
   </ol>
+  {% endif %}
 </section>
 {% endif %}

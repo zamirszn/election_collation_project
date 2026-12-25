@@ -24,7 +24,7 @@ Kept as **logic to port**, not as data:
 
 - The 22 SQL functions and ~27 views (over-voting per unit and never netted, scoped totals, `security_invoker`, flagged rows excluded).
 - The integrity rules and their reasons, from the PRD and the migration comments.
-- The public URL shape, so the Flutter WebView shell and old links keep working.
+- The public URL shape, so old links keep working.
 - Spreadsheet rules: one tab per ward, live formulas, unknown columns stop the import, per-tab review report.
 - The offline submission queue's semantics (content-addressed paths, permanent vs retryable errors).
 
@@ -167,7 +167,7 @@ deploy/entrypoint.sh       wait for db → migrate → collectstatic → gunicor
 
 Volumes: `pgdata`, `media`, `static`. Restart policy `unless-stopped`. Healthchecks on `db` and `web`.
 
-**Domain/TLS later:** nginx listens on `:80` with `server_name _;`. When the domain and DNS are ready, add a TLS server block (certbot on the host, certificates mounted read-only, or a Caddy front). Nothing in the app assumes a domain; `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` come from `.env`, so the change is configuration only. The Flutter shell's URL is set at build time, so it is also a later change.
+**Domain/TLS later:** nginx listens on `:80` with `server_name _;`. When the domain and DNS are ready, add a TLS server block (certbot on the host, certificates mounted read-only, or a Caddy front). Nothing in the app assumes a domain; `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` come from `.env`, so the change is configuration only.
 
 **Backups (non-negotiable):**
 
@@ -222,7 +222,7 @@ One experienced developer, full time, tests included.
 | Offline submissions lost | keep the queue protocol and permanence rule; throttled-network test before launch |
 | Docker adds an ops layer | keep Compose small (3 services), pin image tags, healthchecks, one deploy script |
 | Single server dies | snapshots, rebuild doc, spare box, backups tested monthly |
-| Domain arrives late | HTTP on IP first; configuration-only switch later; Flutter URL is build-time |
+| Domain arrives late | HTTP on IP first; configuration-only switch later |
 | Disk fills with photos | ≤1 MB each; 11,408 units × 4 ≈ 44 GB worst case; alert at 70%, archive old elections |
 | Admin console slips | ship public + agent + officer first; admin console can follow after launch if the deadline demands it |
 

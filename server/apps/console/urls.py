@@ -35,6 +35,12 @@ urlpatterns = [
 
     path("users/", views.users, name="console_users"),
     path("users/new/", views.user_new, name="console_user_new"),
+    path("users/import/", views.user_import, name="console_user_import"),
+    path(
+        "users/import/template.csv",
+        views.user_import_template,
+        name="console_user_import_template",
+    ),
     path("users/<uuid:pk>/", views.user_edit, name="console_user_edit"),
 
     path("audit/", views.audit, name="console_audit"),

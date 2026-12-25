@@ -6,6 +6,9 @@ under an LGA). Expects ``children`` from apps.situation.views._child_rows and
 {% if children %}
 <section class="c-section" aria-labelledby="children-heading">
   <h2 id="children-heading">{{ child_label }}</h2>
+  {% if child_chart %}
+    {% include "situation/_chart.html" with chart=child_chart %}
+  {% endif %}
   <div class="c-table-wrap">
     <table class="c-table c-table--compact s-child-table">
       <caption class="s-visually-hidden">Figures by {{ child_label|lower }}</caption>

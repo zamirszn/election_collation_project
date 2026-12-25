@@ -1,0 +1,155 @@
+{% extends "console/_base.html" %}
+
+{% block title %}Import agents{% endblock %}
+
+{% block console %}
+{% if error %}
+  <div class="c-error" role="alert"><p>{{ error }}</p></div>
+{% endif %}
+
+{% if result %}
+  <div class="c-success" role="status">
+    <p>
+      <strong>{{ result.created }}</strong> agent{{ result.created|pluralize }} created{% if result.failures %},
+      <strong>{{ result.failures|length }}</strong> could not be created{% endif %}.
+    </p>
+  </div>
+  {% if result.failures %}
+    <div class="c-error" role="alert">
+      <p>These rows were not created:</p>
+      <ul class="c-error-list">
+        {% for failure in result.failures|slice:":10" %}
+          <li>Line {{ failure.line }} ({{ failure.name }}): {{ failure.reason }}</li>
+        {% endfor %}
+        {% if result.failures|length > 10 %}
+          <li>…and {{ result.failures|length|add:"-10" }} more.</li>
+        {% endif %}
+      </ul>
+    </div>
+  {% endif %}
+  <div class="c-actions">
+    <a class="c-button" href="{% url 'console_users' %}">See the users</a>
+    <a class="c-button c-button--secondary" href="{% url 'console_user_import' %}">Import another file</a>
+  </div>
+{% endif %}
+
+<section class="c-card" aria-labelledby="import-heading">
+  <h2 id="import-heading">Import agents from a spreadsheet</h2>
+  <p>
+    A CSV, <code>.xlsx</code> or <code>.xlsm</code> file with one row per agent.
+    Every person created here has the role <strong>Polling unit agent</strong>
+    and is assigned to the polling unit whose code is in <code>pu_code</code>.
+    The polling unit must already exist. Each agent needs an email address or a
+    phone number, and a password of at least 8 characters.
+  </p>
+  <p class="c-muted c-small">
+    Required columns: <code>{{ required_columns|join:", " }}</code>.
+    Optional columns: <code>{{ optional_columns|join:", " }}</code>.
+    The first row is the header. Nothing is created until you review the rows.
+  </p>
+
+  <form method="post" enctype="multipart/form-data" class="c-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="check">
+    <div class="c-field">
+      <label for="agent-file">Choose a file</label>
+      <input class="field-input c-file" id="agent-file" name="file" type="file"
+             accept=".csv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+             required>
+    </div>
+    <div class="c-actions">
+      <button type="submit" class="c-button">Check the rows</button>
+      <a class="c-button c-button--secondary" href="{% url 'console_user_import_template' %}">Download CSV template</a>
+    </div>
+  </form>
+</section>
+
+{% if good_rows or problems %}
+  <section class="c-card" aria-labelledby="review-heading">
+    <h2 id="review-heading">Check the rows{% if file_name %} from {{ file_name }}{% endif %}</h2>
+    <p>
+      <strong>{{ good_rows|length }}</strong> ready to create{% if problems %},
+      <strong>{{ problems|length }}</strong> with problems (these will be skipped){% endif %}.
+    </p>
+
+    {% if problems %}
+      <div class="c-error" role="alert">
+        <p>These rows will not be imported:</p>
+        <ul class="c-error-list">
+          {% for problem in problems|slice:":10" %}
+            <li>{{ problem }}</li>
+          {% endfor %}
+          {% if problems|length > 10 %}
+            <li>…and {{ problems|length|add:"-10" }} more.</li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if good_rows %}
+      <div class="c-table-wrap">
+        <table class="c-table c-table--compact">
+          <thead>
+            <tr>
+              <th scope="col">Line</th>
+              <th scope="col">Name</th>
+              <th scope="col">Polling unit</th>
+              <th scope="col">Email</th>
+              <th scope="col">Phone</th>
+              <th scope="col">Password</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in good_rows %}
+              <tr>
+                <td>{{ row.line }}</td>
+                <td>{{ row.full_name }}</td>
+                <td>
+                  <span class="c-mono">{{ row.pu_code }}</span>
+                  {% if row.pu_name %}<span class="c-block c-muted c-small">{{ row.pu_name }}</span>{% endif %}
+                </td>
+                <td>{{ row.email|default:"—" }}</td>
+                <td>{{ row.phone|default:"—" }}</td>
+                <td class="c-muted">Set</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" class="c-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <input type="hidden" name="payload" value="{{ payload_json }}">
+        <div class="c-actions">
+          <button type="submit" class="c-button">Create {{ good_rows|length }} agent{{ good_rows|length|pluralize }}</button>
+          <a class="c-button c-button--secondary" href="{% url 'console_user_import' %}">Choose another file</a>
+        </div>
+      </form>
+    {% else %}
+      <p class="c-muted">Fix the rows above and upload the file again. Nothing has been created.</p>
+    {% endif %}
+  </section>
+{% endif %}
+
+<section class="c-section">
+  <h2>What the file should look like</h2>
+  <div class="c-table-wrap">
+    <table class="c-table">
+      <thead>
+        <tr>
+          {% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Ada Obi</td>
+          <td class="c-mono">25-10-01-001</td>
+          <td>ChangeMe123!</td>
+          <td>ada@example.com</td>
+          <td class="c-mono">08012345678</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

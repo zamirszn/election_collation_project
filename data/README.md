@@ -11,7 +11,7 @@ encryption, no streaming — just the three XML parts a `.xlsx` needs to yield i
 
 Hand-rolled deliberately. The only SheetJS build on npm is 0.18.5, which carries
 **CVE-2023-30533** (prototype pollution), and the fixed releases are published off-registry and
-cannot be installed. It also matches the house idiom — `apps/web/src/lib/csv.js` exists for exactly
+cannot be installed. It also matches the house idiom — `data/csv.mjs` exists for exactly
 the same reason.
 
 ## `fetch-register.mjs` — a state's polling units from INEC

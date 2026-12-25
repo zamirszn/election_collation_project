@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Election Collation{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f6b43">
+  <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block head %}{% endblock %}
 </head>
@@ -45,5 +48,15 @@
       IReV portal are legally authoritative.
     </p>
   </footer>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        try {
+          navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(function () {});
+        } catch (error) {}
+      });
+    }
+  </script>
 </body>
 </html>

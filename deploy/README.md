@@ -15,8 +15,13 @@ volumes: pgdata (database), media (uploads), static (collectstatic output)
 `web` waits for `db` to pass its health check, then the entrypoint runs
 `migrate --noinput`, `apply_sql --required` (the hand-written SQL in `db/`:
 roles, functions, views, triggers and RLS policies, mounted read-only at
-`/srv/db`), `collectstatic --noinput` and finally gunicorn. On each start those
-steps are no-ops if nothing is pending, so a restart is always safe.
+`/srv/db`), `seed_parties` (creates or updates the 22 INEC parties),
+`collectstatic --noinput` and finally gunicorn. On each start those steps are
+no-ops if nothing is pending, so a restart is always safe. In particular a
+fresh production database gets the party register automatically without
+loading `db/seed.sql` (which is dev-only demo data), and re-running
+`seed_parties` updates names and colors in place, preserves existing logos
+and never deletes parties an admin added.
 
 The image copies the app to `/srv/app`; `settings.py`'s `MEDIA_ROOT`
 (`/srv/app/media`) and `STATIC_ROOT` (`/srv/app/staticfiles`) are symlinks to
@@ -53,7 +58,7 @@ docker compose config >/dev/null
 
 docker compose up -d --build
 docker compose ps
-docker compose logs -f web      # watch migrate, collectstatic, gunicorn start
+docker compose logs -f web      # watch migrate, seed_parties, collectstatic, gunicorn start
 ```
 
 Create the first superuser (inside the running web container, which is where
@@ -261,8 +266,81 @@ cookies and redirects to HTTPS, so sign-in and CSRF posts fail in a way that
 looks like a broken login. Do not add certbot to the Compose stack now; there
 is no domain for it to validate yet.
 
-The Flutter shell has its API URL compiled in, so it needs a rebuild when the
-domain arrives too.
+## Deploying on Render
+
+Render runs the same Django app with its native Python runtime: one web
+service and one Render Postgres, in the same region. There is no nginx and no
+Docker, so three things differ from the Compose stack:
+
+- **Static files** are served by WhiteNoise from `server/staticfiles`, which
+  the build command fills with `collectstatic`.
+- **Public party logos** (`/media/party-logos/...`) are streamed by Django
+  instead of nginx. Private photos still go through the RLS-checked `/files/`
+  view; `USE_X_ACCEL_REDIRECT` stays off.
+- **The port** comes from Render's `PORT` variable, which `start-render.sh`
+  passes to gunicorn.
+
+### Service settings
+
+| Setting | Value |
+|---|---|
+| Repository / branch | `zamirszn/election_collation_project`, `main` |
+| Root directory | `server` |
+| Runtime | Python 3.12 (`PYTHON_VERSION=3.12.10`) |
+| Build command | `pip install -r requirements.txt && python manage.py collectstatic --noinput` |
+| Start command | `sh start-render.sh` |
+| Health check path | `/healthz` |
+| Instance type | Free (or Starter to attach a persistent disk, see below) |
+
+`start-render.sh` runs `migrate`, `apply_sql --required`, `seed_parties`,
+`ensure_admin` and then gunicorn on `$PORT`. Every step is idempotent, so
+restarts and redeploys are safe. `SQL_DIR` needs no override: the whole
+repository is cloned, so the default `../db` resolves to the `db/` directory.
+
+### Environment variables
+
+| Variable | Value |
+|---|---|
+| `DJANGO_SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `DJANGO_DEBUG` | `0` |
+| `DJANGO_HTTPS` | `1` (Render terminates TLS; `/healthz` is exempt from the redirect) |
+| `DJANGO_ALLOWED_HOSTS` | `election-collation.onrender.com,127.0.0.1,localhost` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://election-collation.onrender.com` |
+| `POSTGRES_HOST` | the Render Postgres **internal** hostname (`dpg-...-a`) |
+| `POSTGRES_PORT` | `5432` |
+| `POSTGRES_DB` | `election_collation_db` |
+| `POSTGRES_USER` | `election_collation_db_user` |
+| `POSTGRES_PASSWORD` | the database's password |
+| `GUNICORN_WORKERS` / `GUNICORN_THREADS` | `2` / `4` (fits the 512 MB free instance) |
+| `DJANGO_SUPERUSER_EMAIL` | first administrator's email (optional, see below) |
+| `DJANGO_SUPERUSER_PASSWORD` | a strong password for that account |
+| `DJANGO_SUPERUSER_NAME` | display name (optional, defaults to `Administrator`) |
+
+### First administrator
+
+Free Render instances have no shell, so `createsuperuser` cannot be run
+interactively. Set `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD`
+(the optional name too) on the service: `ensure_admin` creates that account on
+the next start if it does not exist, and leaves it untouched if it does. It
+never resets a password that was changed later. Once the account exists the
+two variables may be removed.
+
+The party register (22 INEC parties) is seeded automatically. Geography and
+elections are not: sign in at `/login/` and load them from the console, or run
+`python manage.py seed_demo --force` only on a demo database.
+
+### Media on Render
+
+The filesystem is ephemeral on Render. Result-sheet photos, incident photos
+and party logos live under `server/media` and are **lost on every redeploy or
+restart** unless a persistent disk is attached. To keep uploads, move the
+service to a paid instance type and add a disk mounted at `server/media`
+(and set `MEDIA_ROOT` to that path if you mount it elsewhere).
+
+### Redeploying
+
+Push to `main`; the service auto-deploys. A manual deploy is also possible
+from the Render dashboard or with `render deploys create <service-id>`.
 
 ## Single point of failure
 

@@ -8,6 +8,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import User
+from apps.core.home_facts import home_facts_context
 from apps.elections.models import Election
 from apps.geography.models import LGA, PollingUnit, State, Ward
 from apps.results.models import Result, ResultImage
@@ -46,6 +47,74 @@ def test_home_and_health_are_public():
     client = Client()
     assert client.get(reverse("home")).status_code == 200
     assert client.get(reverse("healthz")).status_code == 200
+
+
+def test_home_facts_calendar_status_and_countdown():
+    facts = home_facts_context(today=date(2026, 12, 20))["home_facts"]
+    assert facts["last_reviewed"] == "4 October 2026"
+
+    statuses = {item["date"]: item["status"] for item in facts["timeline"]}
+    assert statuses["2026-08-19"] == "Done"
+    assert statuses["2027-01-16"] == "Next"
+    assert statuses["2027-02-06"] == "Upcoming"
+
+    first, second = facts["next_elections"]
+    assert first["days"] == 27
+    assert first["relative"] == "27 days to go"
+    assert second["relative"] == "48 days to go"
+
+    on_polling_day = home_facts_context(today=date(2027, 1, 16))["home_facts"]
+    assert on_polling_day["next_elections"][0]["relative"] == "Today"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_homepage_renders_reference_sections_and_facts():
+    response = Client().get(reverse("home"))
+    assert response.status_code == 200
+    html = response.content.decode()
+
+    for text in [
+        "Unofficial tool.",
+        "The next general election",
+        "Saturday 16 January 2027",
+        "Saturday 6 February 2027",
+        "How elections work in Nigeria",
+        "93,469,008",
+        "176,846",
+        "How the winner is decided",
+        "Form EC8A",
+        "Form EC8E",
+        "Permanent Voter Card (PVC)",
+        "Bimodal Voter Accreditation System",
+        "INEC Result Viewing portal",
+        "The 2027 election calendar",
+        "For reference: the 2023 presidential election",
+        "Bola Tinubu",
+        "36.61%",
+        "Last reviewed: 4 October 2026",
+        "Audit trail",
+        "Does it work with a poor network?",
+        "See what has been counted so far.",
+        'id="next-election"',
+        'id="elections"',
+        'id="how-it-works"',
+        'id="faq"',
+        "track-count/",
+        "/static/img/bvas-device.svg",
+        "/static/img/ec8a-sheet.svg",
+        "/static/img/ballot-box.svg",
+    ]:
+        assert text in html
+
+
+def test_homepage_illustrations_are_present_and_are_svg():
+    static_dir = Path(__file__).resolve().parents[3] / "static" / "img"
+    for name in ("ec8a-sheet.svg", "bvas-device.svg", "ballot-box.svg"):
+        path = static_dir / name
+        assert path.is_file(), f"missing illustration {name}"
+        content = path.read_text(encoding="utf-8")
+        assert content.lstrip().startswith("<svg")
+        assert "<title" in content
 
 
 @pytest.mark.django_db(transaction=True)

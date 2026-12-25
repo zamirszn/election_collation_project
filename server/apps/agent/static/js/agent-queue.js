@@ -1,7 +1,7 @@
 /*
  * Offline queue and live totals for the polling-unit agent pages.
  *
- * Framework-free and build-free on purpose: this has to run in the WebView of
+ * Framework-free and build-free on purpose: this has to run in the browser of
  * a low-end Android phone, and the first time it runs may be the day the
  * network does not.
  *
@@ -134,8 +134,7 @@
     return match ? decodeURIComponent(match[1]) : "";
   }
 
-  function serializeForm(form) {
-    var data = new FormData(form);
+  function entriesFromFormData(data) {
     var entries = [];
     data.forEach(function (value, name) {
       // An untouched file input produces an empty File. Sending it would give
@@ -146,8 +145,14 @@
     return entries;
   }
 
-  function formToFormData(entries) {
-    var data = new FormData();
+  function serializeForm(form, FormDataImpl) {
+    var Ctor = FormDataImpl || FormData;
+    return entriesFromFormData(new Ctor(form));
+  }
+
+  function formToFormData(entries, FormDataImpl) {
+    var Ctor = FormDataImpl || FormData;
+    var data = new Ctor();
     entries.forEach(function (pair) {
       data.append(pair[0], pair[1]);
     });
@@ -171,10 +176,63 @@
   // Sending one item
   // ---------------------------------------------------------------------
 
-  function sendItem(item) {
-    return fetch(item.url, {
+  var SIGNED_OUT = "Your sign-in may have ended. Reload the page, sign in again, and resend.";
+
+  // 5xx, 408 and 429 are the "try again later" family.
+  function isRetryableStatus(status) {
+    return status >= 500 || status === 408 || status === 429;
+  }
+
+  // Turn one HTTP response into the queue's verdict: "sent", "queued"
+  // (retry later) or "failed" (stop retrying and tell the agent).
+  function classifyResponse(status, data, meta) {
+    meta = meta || {};
+    var ok = typeof meta.ok === "boolean" ? meta.ok : (status >= 200 && status < 300);
+    var redirected = Boolean(meta.redirected);
+
+    if (ok && data && data.ok) {
+      return { outcome: "sent", data: data };
+    }
+
+    if (data && data.ok === false) {
+      return {
+        outcome: data.permanent ? "failed" : "queued",
+        error: data.error || "The server did not accept this."
+      };
+    }
+
+    // login_required answers a signed-out POST with a redirect to the login
+    // page. The fetch follows it and gets a 200 HTML page; that is not a
+    // confirmation, and retrying it would loop forever.
+    if (redirected) {
+      return { outcome: "failed", error: SIGNED_OUT };
+    }
+
+    if (isRetryableStatus(status)) {
+      return { outcome: "queued" };
+    }
+
+    if (status >= 400 && status < 500) {
+      return {
+        outcome: "failed",
+        error: status === 401 || status === 403
+          ? SIGNED_OUT
+          : "The server did not accept this. Go back and check it."
+      };
+    }
+
+    // A 2xx without the JSON this endpoint always sends is not a
+    // confirmation we can trust.
+    return { outcome: "failed", error: SIGNED_OUT };
+  }
+
+  function sendItem(item, deps) {
+    deps = deps || {};
+    var fetchImpl = deps.fetch || fetch;
+    var makeBody = deps.makeBody || formToFormData;
+    return fetchImpl(item.url, {
       method: "POST",
-      body: formToFormData(item.entries),
+      body: makeBody(item.entries),
       credentials: "same-origin",
       headers: {
         // The server uses this to answer with JSON rather than a page.
@@ -183,44 +241,10 @@
       }
     }).then(function (response) {
       return response.json().catch(function () { return null; }).then(function (data) {
-        var status = response.status;
-        var signedOut = "Your sign-in may have ended. Reload the page, sign in again, and resend.";
-
-        if (response.ok && data && data.ok) {
-          return { outcome: "sent", data: data };
-        }
-
-        if (data && data.ok === false) {
-          return {
-            outcome: data.permanent ? "failed" : "queued",
-            error: data.error || "The server did not accept this."
-          };
-        }
-
-        // login_required answers a signed-out POST with a redirect to the login
-        // page. The fetch follows it and gets a 200 HTML page; that is not a
-        // confirmation, and retrying it would loop forever.
-        if (response.redirected) {
-          return { outcome: "failed", error: signedOut };
-        }
-
-        // 5xx, 408 and 429 are the "try again later" family.
-        if (status >= 500 || status === 408 || status === 429) {
-          return { outcome: "queued" };
-        }
-
-        if (status >= 400 && status < 500) {
-          return {
-            outcome: "failed",
-            error: status === 401 || status === 403
-              ? signedOut
-              : "The server did not accept this. Go back and check it."
-          };
-        }
-
-        // A 2xx without the JSON this endpoint always sends is not a
-        // confirmation we can trust.
-        return { outcome: "failed", error: signedOut };
+        return classifyResponse(response.status, data, {
+          ok: response.ok,
+          redirected: response.redirected
+        });
       });
     });
   }
@@ -336,48 +360,93 @@
     return syncPromise;
   }
 
-  function doSync() {
-    return idbGetAll().then(function (items) {
-      var pending = items
-        .filter(function (item) { return item.state !== "failed"; })
-        .sort(function (a, b) { return a.created_at - b.created_at; });
+  // The incident's id is minted once, here, and travels with the queued
+  // item. A retry then lands on the same row instead of filing the report
+  // twice.
+  function ensureClientRef(form, mint) {
+    var clientRef = form.querySelector('input[name="client_ref"]');
+    if (form.dataset.kind === "incident" && clientRef && !clientRef.value) {
+      clientRef.value = (mint || uuid)();
+    }
+    return clientRef;
+  }
 
-      var chain = Promise.resolve();
-      var sent = 0;
+  function buildItem(form, deps) {
+    deps = deps || {};
+    var mint = deps.uuid || uuid;
+    var now = deps.now || Date.now;
+    var location = deps.location ||
+      (typeof window !== "undefined" && window.location) || {};
+    var clientRef = ensureClientRef(form, mint);
+    var item = {
+      id: mint(),
+      kind: form.dataset.kind || "result",
+      url: form.getAttribute("action") || location.href,
+      entries: (deps.serializeForm || serializeForm)(form),
+      csrf: (deps.csrfToken || csrfToken)(form),
+      created_at: now(),
+      attempts: 0,
+      state: "pending",
+      formUrl: location.pathname
+    };
+    return { item: item, clientRef: clientRef };
+  }
 
-      pending.forEach(function (item) {
-        chain = chain.then(function () {
-          // Once one send cannot reach the network, stop the round: the next
-          // items would fail the same way and only delay the retry.
-          if (sent === -1) return;
-          return sendItem(item).catch(function () {
-            return { outcome: "queued" };
-          }).then(function (result) {
-            item.attempts = (item.attempts || 0) + 1;
-            item.lastAttemptAt = Date.now();
+  // Send the pending items in creation order. The first item that cannot
+  // reach the network stops the round: the next items would fail the same way
+  // and only delay the retry. Accepts an injectable backend and sender so the
+  // queue semantics can be tested without a browser.
+  function processQueue(items, backend, deps) {
+    deps = deps || {};
+    var send = deps.send || sendItem;
+    var now = deps.now || Date.now;
+    var onSent = deps.onSent || function () {};
 
-            if (result.outcome === "sent") {
-              sent += 1;
-              sentOutcomes[item.id] = result.data || {};
-              return idbDelete(item.id);
-            }
+    var pending = items
+      .filter(function (item) { return item.state !== "failed"; })
+      .sort(function (a, b) { return a.created_at - b.created_at; });
 
-            if (result.outcome === "failed") {
-              item.state = "failed";
-              item.error = result.error || "The server did not accept this.";
-              return idbPut(item);
-            }
+    var chain = Promise.resolve();
+    var sent = 0;
 
-            item.state = "pending";
-            sent = -1;
-            return idbPut(item);
-          });
+    pending.forEach(function (item) {
+      chain = chain.then(function () {
+        if (sent === -1) return;
+        return send(item).catch(function () {
+          return { outcome: "queued" };
+        }).then(function (result) {
+          item.attempts = (item.attempts || 0) + 1;
+          item.lastAttemptAt = now();
+
+          if (result.outcome === "sent") {
+            sent += 1;
+            onSent(item.id, result.data || {});
+            return backend.delete(item.id);
+          }
+
+          if (result.outcome === "failed") {
+            item.state = "failed";
+            item.error = result.error || "The server did not accept this.";
+            return backend.put(item);
+          }
+
+          item.state = "pending";
+          sent = -1;
+          return backend.put(item);
         });
       });
+    });
 
-      return chain.then(function () {
-        return refreshQueue();
+    return chain;
+  }
+
+  function doSync() {
+    return idbGetAll().then(function (items) {
+      return processQueue(items, { put: idbPut, delete: idbDelete }, {
+        onSent: function (id, data) { sentOutcomes[id] = data; }
       });
+    }).then(function () {
+      return refreshQueue();
     });
   }
 
@@ -494,25 +563,11 @@
 
     event.preventDefault();
 
-    // The incident's id is minted once, here, and travels with the queued
-    // item. A retry then lands on the same row instead of filing the report
-    // twice.
-    var clientRef = form.querySelector('input[name="client_ref"]');
-    if (form.dataset.kind === "incident" && clientRef && !clientRef.value) {
-      clientRef.value = uuid();
-    }
-
-    var item = {
-      id: uuid(),
-      kind: form.dataset.kind || "result",
-      url: form.getAttribute("action") || window.location.href,
-      entries: serializeForm(form),
-      csrf: csrfToken(form),
-      created_at: Date.now(),
-      attempts: 0,
-      state: "pending",
-      formUrl: window.location.pathname
-    };
+    // The incident's client_ref is minted inside buildItem and travels with
+    // the queued item, so retries land on the same row.
+    var built = buildItem(form);
+    var clientRef = built.clientRef;
+    var item = built.item;
 
     var button = form.querySelector("[data-submit-button]");
     form.dataset.busy = "1";
@@ -602,6 +657,30 @@
       if (document.visibilityState === "visible") syncQueue();
     });
   }
+
+  // Under Node's test runner expose the pure helpers and the queue machinery
+  // without touching the DOM. In a browser this block does nothing and the
+  // script starts exactly as before.
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      RETRY_MS: RETRY_MS,
+      SIGNED_OUT: SIGNED_OUT,
+      isRetryableStatus: isRetryableStatus,
+      classifyResponse: classifyResponse,
+      sendItem: sendItem,
+      entriesFromFormData: entriesFromFormData,
+      serializeForm: serializeForm,
+      formToFormData: formToFormData,
+      ensureClientRef: ensureClientRef,
+      buildItem: buildItem,
+      processQueue: processQueue,
+      kindLabel: kindLabel,
+      relativeTime: relativeTime
+    };
+    return;
+  }
+
+  if (typeof document === "undefined") return;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

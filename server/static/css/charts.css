@@ -1,0 +1,76 @@
+/* Chart cards for the public results pages and the admin situation room.
+ *
+ * Loaded after public.css / situation.css in the respective bases. The class
+ * prefix is viz- so it cannot collide with either page's own styles.
+ *
+ * Chart.js is initialised with maintainAspectRatio: false, so the container
+ * must carry an explicit height: the server sets --chart-height per chart
+ * (from the number of bars) and .viz-frame falls back to 280px. The wrapper
+ * also keeps canvases from widening their page on small screens.
+ */
+
+.viz-card {
+  display: none; /* charts.js adds .viz-ready once Chart.js has drawn it */
+  margin: 0 0 18px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line, #d9ded8);
+  border-radius: var(--radius, 14px);
+  background: var(--card, #ffffff);
+}
+
+.viz-card.viz-ready { display: block; }
+
+.viz-card:last-child { margin-bottom: 0; }
+
+.viz-card-title {
+  margin: 0 0 8px;
+  color: var(--ink, #10241b);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.viz-frame {
+  position: relative;
+  width: 100%;
+  height: var(--chart-height, 280px);
+  min-height: 180px;
+}
+
+.viz-frame canvas {
+  display: block;
+  max-width: 100%;
+}
+
+/* Shown only when the server had nothing to compare (zero data or a single
+   party/area) or as a footnote under a chart. */
+.viz-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--green, #0f6b43);
+  border-radius: 0 8px 8px 0;
+  background: var(--green-soft, #e6f2ea);
+  color: var(--ink-soft, #3c5148);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.viz-card .viz-note {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-left-width: 0;
+  border-radius: 6px;
+  background: #f4f6f3;
+}
+
+.viz-caption {
+  margin: 8px 0 0;
+  color: var(--ink-soft, #3c5148);
+  font-size: 0.78rem;
+}
+
+.situation .viz-card { background: var(--card, #ffffff); }
+
+@media (max-width: 560px) {
+  .viz-card { padding: 10px; }
+  .viz-frame { height: var(--chart-height, 240px); min-height: 160px; }
+}

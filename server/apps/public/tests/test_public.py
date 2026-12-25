@@ -299,3 +299,62 @@ def test_area_pages_show_votes_by_party_for_the_selected_mode(client, seeded):
         reverse("public_ward_figures_block", args=[seeded["ward"].id]) + f"?e={eid}"
     )
     assert "Votes by party" in fragment.content.decode()
+
+
+def test_election_page_renders_party_and_lga_charts(client, seeded):
+    eid = seeded["election"].id
+    content = _content(client.get(reverse("public_election", args=[eid])))
+    assert "js/chart.umd.min.js" in content
+    assert "js/charts.js" in content
+    assert "css/charts.css" in content
+    assert 'data-chart-source="party-chart-data"' in content
+    assert 'id="party-chart-data"' in content
+    # Seeded verified party votes: AAA 390, BBB 200.
+    assert '"labels": ["AAA", "BBB"]' in content
+    assert '"data": [390, 200]' in content
+    # Only Keffi has votes in this election, so the LGA comparison is a plain
+    # note rather than a one-bar chart.
+    assert "Only one local government has votes recorded so far" in content
+    assert 'data-chart-source="child-chart-data"' not in content
+
+
+def test_ward_page_renders_a_child_chart_when_two_units_have_votes(client, seeded):
+    eid = seeded["election"].id
+    content = _content(
+        client.get(reverse("public_ward", args=[seeded["ward"].id]) + f"?e={eid}")
+    )
+    assert 'data-chart-source="party-chart-data"' in content
+    assert 'data-chart-source="child-chart-data"' in content
+    assert 'id="child-chart-data"' in content
+    assert '"Central Primary School"' in content
+    assert '"Town Hall"' in content
+
+
+def test_figures_fragment_carries_chart_for_htmx_swap(client, seeded):
+    eid = seeded["election"].id
+    for url in (
+        reverse("public_election_figures_block", args=[eid]),
+        reverse("public_ward_figures_block", args=[seeded["ward"].id]) + f"?e={eid}",
+    ):
+        body = client.get(url).content.decode()
+        assert 'data-chart-source="party-chart-data"' in body, url
+        assert 'id="party-chart-data"' in body, url
+
+
+def test_single_party_place_shows_a_note_instead_of_an_empty_canvas(client, seeded):
+    # pu_null has only AAA votes, so a bar chart would have one bar.
+    url = reverse("public_pu", args=[seeded["pu_null"].id]) + f"?e={seeded['election'].id}"
+    content = _content(client.get(url))
+    assert "Only one party has published votes here" in content
+    assert "data-chart-source" not in content
+
+
+def test_election_with_no_published_votes_skips_the_child_chart(client, seeded):
+    empty = Election.objects.create(
+        name="2027 Governorship",
+        election_type="governorship",
+        election_date=dt.date(2027, 3, 6),
+    )
+    content = _content(client.get(reverse("public_election", args=[empty.id])))
+    assert "No votes have been cast in these local governments yet" in content
+    assert "data-chart-source" not in content

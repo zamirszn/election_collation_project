@@ -48,6 +48,22 @@ def _safe_path(bucket: str, storage_path: str) -> Path:
     return candidate
 
 
+def public_logo(request, filename: str):
+    """Party logos are public. The console stores them under
+    MEDIA_ROOT/party-logos and keeps the URL on the party row.
+
+    nginx serves this path directly in the Compose stack; on a host without
+    nginx (Render) Django streams the file itself, so logo URLs work the same
+    on both.
+    """
+    path = _safe_path("party-logos", filename)
+    content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    response = FileResponse(path.open("rb"), content_type=content_type)
+    response["Cache-Control"] = "public, max-age=86400"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 def private_media(request, bucket: str, storage_path: str):
     if not _authorised(bucket, storage_path):
         # A signed-in user who may not see this is forbidden; a signed-out one
