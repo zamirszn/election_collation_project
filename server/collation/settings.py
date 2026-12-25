@@ -78,6 +78,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves /static/ from STATIC_ROOT when no nginx sits in front (Render).
+    # Behind nginx the request never reaches the app, so it is a no-op there.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -151,6 +154,13 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else []
 
+# WhiteNoise serves the collected tree in production (no manifest hashes, so
+# URLs stay stable for the service worker's cache and for plain /static/ links).
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -184,7 +194,10 @@ if HTTPS:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_SSL_REDIRECT = True
-    SECURE_REDIRECT_EXEMPT = []
+    # The platform's health check calls /healthz over plain HTTP inside the
+    # network (Render, Compose). Redirecting it to HTTPS would fail the check,
+    # so that one path answers directly; everything else still redirects.
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/?$"]
 
 LOGGING = {
     "version": 1,
